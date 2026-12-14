@@ -5,6 +5,8 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useUi } from "../context/uiContext";
+import { avatarOf } from "../lib/avatars";
+import Avatar from "./Avatar";
 import LogoMark from "./LogoMark";
 import { BookmarkIcon, CloseIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
 
@@ -114,10 +116,10 @@ const Navbar = () => {
             <Link
               to="/profile"
               aria-label="Your profile and settings"
-              title={user?.username}
-              className="size-11 rounded-full bg-bg-elevated hover:bg-border grid place-items-center font-semibold"
+              title={user.username}
+              className="rounded-full hover:opacity-80 transition-opacity"
             >
-              {user?.username?.charAt(0).toUpperCase() || "U"}
+              <Avatar src={avatarOf(user)} name={user.username} className="size-11" />
             </Link>
           </div>
         </div>
@@ -133,7 +135,10 @@ const Navbar = () => {
           <button onClick={openAdd} className="flex flex-col items-center justify-center gap-1 text-xs font-medium text-accent">
             <PlusIcon />Add title
           </button>
-          <NavLink to="/profile" className={tab}><UserIcon />Profile</NavLink>
+          <NavLink to="/profile" className={tab}>
+            {user.avatar ? <Avatar src={avatarOf(user)} className="size-6" /> : <UserIcon />}
+            Profile
+          </NavLink>
         </div>
       </nav>
     </>

@@ -6,7 +6,7 @@
 // What it does:
 // - Stores the current user and loading state
 // - On app load, tries to refresh the token (auto-login)
-// - Provides login, register, and logout functions
+// - Provides login, register, logout and profile update functions
 // - Any component can access auth state via useAuth() hook
 // ============================================================
 
@@ -31,24 +31,19 @@ export const AuthProvider = ({ children }) => {
   // If there's a valid refresh token cookie, the user stays logged in
   useEffect(() => {
     const initAuth = async () => {
+      // Older versions kept a copy of the user here; the server sends it now
+      localStorage.removeItem("user");
       try {
         const token = localStorage.getItem("accessToken");
         if (token) {
           // Try to refresh the token to verify it's still valid
           const { data } = await api.post("/auth/refresh");
           localStorage.setItem("accessToken", data.accessToken);
-
-          // Fetch user info isn't needed since we have it from login
-          // We'll store basic info in localStorage too
-          const storedUser = localStorage.getItem("user");
-          if (storedUser) {
-            setUser(JSON.parse(storedUser));
-          }
+          setUser(data.user);
         }
       } catch {
         // Refresh failed — user needs to log in again
         localStorage.removeItem("accessToken");
-        localStorage.removeItem("user");
       } finally {
         setLoading(false);
       }
@@ -59,7 +54,6 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const { data } = await api.post("/auth/login", { email, password });
     localStorage.setItem("accessToken", data.accessToken);
-    localStorage.setItem("user", JSON.stringify(data.user));
     setUser(data.user);
     return data;
   };
@@ -71,7 +65,6 @@ export const AuthProvider = ({ children }) => {
       password,
     });
     localStorage.setItem("accessToken", data.accessToken);
-    localStorage.setItem("user", JSON.stringify(data.user));
     setUser(data.user);
     return data;
   };
@@ -83,8 +76,20 @@ export const AuthProvider = ({ children }) => {
       // Logout endpoint might fail, but we clear local state regardless
     }
     localStorage.removeItem("accessToken");
-    localStorage.removeItem("user");
     setUser(null);
+  };
+
+  const updateUsername = async (username) => {
+    const { data } = await api.patch("/profile", { username });
+    setUser(data);
+  };
+
+  // image: a Blob to upload, or null to remove the picture
+  const updateAvatar = async (image) => {
+    const { data } = image
+      ? await api.put("/profile/avatar", image, { headers: { "Content-Type": image.type } })
+      : await api.delete("/profile/avatar");
+    setUser(data);
   };
 
   const value = {
@@ -94,6 +99,8 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    updateUsername,
+    updateAvatar,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

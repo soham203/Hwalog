@@ -74,11 +74,7 @@ exports.register = async (req, res) => {
     res.status(201).json({
       message: "Account created successfully!",
       accessToken,
-      user: {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-      },
+      user: user.toPublic(),
     });
   } catch (error) {
     // Handle Mongoose validation errors
@@ -121,11 +117,7 @@ exports.login = async (req, res) => {
     res.json({
       message: "Login successful!",
       accessToken,
-      user: {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-      },
+      user: user.toPublic(),
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -154,7 +146,8 @@ exports.refresh = async (req, res) => {
     // Issue new access token
     const accessToken = generateAccessToken(user._id);
 
-    res.json({ accessToken });
+    // Include the user so every device picks up a changed name or picture
+    res.json({ accessToken, user: user.toPublic() });
   } catch (error) {
     return res.status(401).json({ message: "Invalid or expired refresh token." });
   }

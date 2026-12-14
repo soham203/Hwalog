@@ -1,9 +1,13 @@
-// Profile: reading stats, the 18+ display setting, and log out.
+// Profile: name and picture, reading stats, the 18+ display setting, and log out.
 
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useUi } from "../context/uiContext";
 import useMangaList from "../hooks/useMangaList";
+import { avatarOf } from "../lib/avatars";
+import Avatar from "../components/Avatar";
+import ProfileEditor from "../components/ProfileEditor";
 import StatsStrip from "../components/StatsStrip";
 
 const ADULT_OPTIONS = [
@@ -17,6 +21,7 @@ export default function Profile() {
   const { adult, setAdult, setQuery, setMomentQuery } = useUi();
   const { stats, loading, error, fetchList } = useMangaList();
   const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
 
   const handleLogout = async () => {
     setQuery("");
@@ -27,9 +32,18 @@ export default function Profile() {
 
   return (
     <main className="max-w-2xl mx-auto px-4 md:px-6 pt-8 pb-28 md:pb-16 space-y-10">
-      <header>
-        <h1 className="font-heading text-3xl font-semibold break-words">{user?.username}</h1>
-        <p className="mt-1 text-text-muted break-words">{user?.email}</p>
+      <header className="flex items-center gap-4 md:gap-6">
+        <Avatar src={avatarOf(user)} name={user?.username} className="size-20 md:size-24 text-3xl" />
+        <div className="min-w-0">
+          <h1 className="font-heading text-2xl md:text-3xl font-semibold break-words">{user?.username}</h1>
+          <p className="mt-1 text-text-muted break-words">{user?.email}</p>
+          <button
+            onClick={() => setEditing(true)}
+            className="mt-3 min-h-11 px-4 rounded-lg bg-bg-elevated hover:bg-border text-sm font-semibold"
+          >
+            Edit profile
+          </button>
+        </div>
       </header>
 
       <section aria-label="Reading stats" className="min-h-16">
@@ -72,6 +86,8 @@ export default function Profile() {
       >
         Log out
       </button>
+
+      {editing && <ProfileEditor onClose={() => setEditing(false)} />}
     </main>
   );
 }

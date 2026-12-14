@@ -6,6 +6,7 @@
 //   - username: unique display name
 //   - email: unique, used for login
 //   - password: bcrypt-hashed, never stored as plain text
+//   - avatar: key of the uploaded profile picture, if any
 //   - refreshToken: stored server-side so we can invalidate it on logout
 // ============================================================
 
@@ -34,6 +35,11 @@ const userSchema = new mongoose.Schema(
       required: [true, "Password is required"],
       minlength: [6, "Password must be at least 6 characters"],
     },
+    // Key of the uploaded profile picture (see AvatarImage); empty = none
+    avatar: {
+      type: String,
+      default: "",
+    },
     refreshToken: {
       type: String,
       default: null,
@@ -43,5 +49,10 @@ const userSchema = new mongoose.Schema(
     timestamps: true, // Adds createdAt and updatedAt automatically
   }
 );
+
+// What the app may see: never the password hash or refresh token
+userSchema.methods.toPublic = function () {
+  return { id: this._id, username: this.username, email: this.email, avatar: this.avatar };
+};
 
 module.exports = mongoose.model("User", userSchema);
