@@ -1,0 +1,19 @@
+# Runs HwaLog on Render as one free web service: https://render.com/docs/blueprint-spec
+# In Render, choose New > Blueprint and pick this repository.
+
+services:
+  - type: web
+    name: hwalog
+    runtime: node
+    plan: free
+    region: singapore # nearest to a database in Mumbai; can't be changed later
+    buildCommand: npm ci --prefix client --include=dev && npm run build --prefix client && npm ci --prefix server --omit=dev
+    startCommand: npm start --prefix server
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGO_URI
+        sync: false # Render asks for it, so it never ends up in this file
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true

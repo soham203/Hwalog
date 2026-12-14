@@ -7,7 +7,7 @@
 //   - email: unique, used for login
 //   - password: bcrypt-hashed, never stored as plain text
 //   - avatar: key of the uploaded profile picture, if any
-//   - refreshToken: stored server-side so we can invalidate it on logout
+//   - sessions: one per logged-in device, so each can be logged out on its own
 // ============================================================
 
 const mongoose = require("mongoose");
@@ -40,10 +40,8 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    refreshToken: {
-      type: String,
-      default: null,
-    },
+    // Holds a hash of each device's refresh token, never the token itself
+    sessions: [{ _id: false, tokenHash: String, startedAt: Date }],
     // Only a hash of the emailed reset token, so a leaked database can't be
     // used to take over accounts
     resetTokenHash: {
@@ -60,7 +58,7 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// What the app may see: never the password hash or refresh token
+// What the app may see: never the password hash or sessions
 userSchema.methods.toPublic = function () {
   return { id: this._id, username: this.username, email: this.email, avatar: this.avatar };
 };

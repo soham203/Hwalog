@@ -8,10 +8,13 @@
 // 4. Mounts all API routes and starts listening
 // ============================================================
 
+const fs = require("fs");
+const path = require("path");
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const helmet = require("helmet");
 require("dotenv").config();
 
 // Optional: use specific DNS servers (comma-separated) for MongoDB's SRV lookup.
@@ -29,8 +32,20 @@ const app = express();
 // cookieParser()→ Parses cookies so we can read/write httpOnly refresh tokens
 
 app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        "font-src": ["'self'", "https://fonts.gstatic.com"],
+        "img-src": ["'self'", "data:", "blob:", "https://uploads.mangadex.org"],
+        "connect-src": ["'self'", "data:"], // data: is for covers inside a backup file
+      },
+    },
+  })
+);
+app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: require("./lib/siteUrl"),
     credentials: true, // Required for cookies to be sent/received cross-origin
   })
 );
@@ -68,12 +83,32 @@ app.use("/api/manga", mangaRoutes);
 
 // ── Health Check ────────────────────────────────────────────
 // Simple endpoint to verify the server is running
-app.get("/", (req, res) => {
-  res.json({
-    message: "HwaLog API is running",
-    version: "1.0.0",
-  });
+app.get("/api/health", (req, res) => {
+  res.json({ message: "HwaLog API is running" });
 });
+
+app.use("/api", (req, res) => res.status(404).json({ message: "Not found." }));
+
+// ── Website ─────────────────────────────────────────────────
+// In production this server also delivers the built client, so the whole app
+// lives at one address. During development, Vite does that instead.
+
+const CLIENT_BUILD = path.join(__dirname, "../client/dist");
+
+if (process.env.NODE_ENV === "production" && fs.existsSync(CLIENT_BUILD)) {
+  // Built files have a hash in their name, so a name's content never changes
+  app.use(
+    "/assets",
+    express.static(path.join(CLIENT_BUILD, "assets"), { immutable: true, maxAge: "1y" }),
+    (req, res) => res.sendStatus(404)
+  );
+  app.use(express.static(CLIENT_BUILD, { index: false }));
+  // Every other address is a page inside the app
+  app.get("*", (req, res) => {
+    res.set("Cache-Control", "no-cache");
+    res.sendFile(path.join(CLIENT_BUILD, "index.html"));
+  });
+}
 
 // ── MongoDB Connection + Server Start ───────────────────────
 // mongoose.connect() tries to connect to MongoDB Atlas using the

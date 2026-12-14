@@ -12,7 +12,8 @@
 //
 // Token strategy:
 //   - Access token: short-lived (15 min), sent in response body
-//   - Refresh token: long-lived (7 days), stored in httpOnly cookie
+//   - Refresh token: long-lived (7 days), stored in httpOnly cookie.
+//     Each logged-in device has its own, listed in user.sessions as a hash.
 // ============================================================
 
 const crypto = require("crypto");
@@ -20,8 +21,11 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { isMailConfigured, sendPasswordReset } = require("../lib/mailer");
+const SITE_URL = require("../lib/siteUrl");
 
 const MIN_PASSWORD = 6; // same as the User model, which only ever sees the hash
+const SESSION_LIFETIME = 7 * 24 * 60 * 60 * 1000;
+const MAX_SESSIONS = 10; // logging in on one more device ends the oldest session
 const RESET_LIFETIME = 60 * 60 * 1000;
 const RESET_COOLDOWN = 60 * 1000;
 
@@ -36,9 +40,23 @@ const generateAccessToken = (userId) => {
   return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: "15m" });
 };
 
-// Helper: generate refresh token (long-lived)
-const generateRefreshToken = (userId) => {
-  return jwt.sign({ userId }, process.env.JWT_REFRESH_SECRET, { expiresIn: "7d" });
+// Helper: a new refresh token, and the session entry that makes it valid
+const createSession = (userId) => {
+  const token = jwt.sign({ userId }, process.env.JWT_REFRESH_SECRET, {
+    expiresIn: SESSION_LIFETIME / 1000,
+    jwtid: crypto.randomUUID(), // two logins in the same second must still differ
+  });
+  return { token, session: { tokenHash: hashToken(token), startedAt: new Date() } };
+};
+
+// Helper: log this device in, leaving the user's other devices logged in
+const startSession = async (res, user) => {
+  const { token, session } = createSession(user._id);
+  await User.updateOne(
+    { _id: user._id },
+    { $push: { sessions: { $each: [session], $slice: -MAX_SESSIONS } } }
+  );
+  setRefreshCookie(res, token);
 };
 
 // Helper: set refresh token as httpOnly cookie
@@ -47,7 +65,7 @@ const setRefreshCookie = (res, token) => {
     httpOnly: true,       // JavaScript can't access this cookie (XSS protection)
     secure: process.env.NODE_ENV === "production", // HTTPS only in production
     sameSite: "strict",   // Prevents CSRF attacks
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
+    maxAge: SESSION_LIFETIME,
   });
 };
 
@@ -55,6 +73,12 @@ const setRefreshCookie = (res, token) => {
 exports.register = async (req, res) => {
   try {
     const { username, email, password } = req.body;
+    if (typeof username !== "string" || typeof email !== "string") {
+      return res.status(400).json({ message: "Username and email are required." });
+    }
+    if (!isValidPassword(password)) {
+      return res.status(400).json({ message: PASSWORD_MESSAGE });
+    }
 
     // Check if user already exists
     const existingUser = await User.findOne({
@@ -75,16 +99,8 @@ exports.register = async (req, res) => {
       password: hashedPassword,
     });
 
-    // Generate tokens
     const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
-
-    // Store refresh token in DB (so we can invalidate on logout)
-    user.refreshToken = refreshToken;
-    await user.save();
-
-    // Send refresh token as httpOnly cookie
-    setRefreshCookie(res, refreshToken);
+    await startSession(res, user);
 
     res.status(201).json({
       message: "Account created successfully!",
@@ -106,6 +122,9 @@ exports.register = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res.status(400).json({ message: "Enter your email and password." });
+    }
 
     // Find user by email
     const user = await User.findOne({ email });
@@ -119,15 +138,8 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password." });
     }
 
-    // Generate tokens
     const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
-
-    // Store new refresh token
-    user.refreshToken = refreshToken;
-    await user.save();
-
-    setRefreshCookie(res, refreshToken);
+    await startSession(res, user);
 
     res.json({
       message: "Login successful!",
@@ -152,9 +164,12 @@ exports.refresh = async (req, res) => {
     // Verify the refresh token
     const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
 
-    // Check if this token matches what's stored in DB
-    const user = await User.findById(decoded.userId);
-    if (!user || user.refreshToken !== token) {
+    // Check that this device hasn't been logged out
+    const user = await User.findOne({
+      _id: decoded.userId,
+      "sessions.tokenHash": hashToken(token),
+    });
+    if (!user) {
       return res.status(401).json({ message: "Invalid refresh token." });
     }
 
@@ -174,9 +189,9 @@ exports.logout = async (req, res) => {
     const token = req.cookies.refreshToken;
 
     if (token) {
-      // Find user with this refresh token and clear it
-      const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
-      await User.findByIdAndUpdate(decoded.userId, { refreshToken: null });
+      // End this device's session only
+      const tokenHash = hashToken(token);
+      await User.updateOne({ "sessions.tokenHash": tokenHash }, { $pull: { sessions: { tokenHash } } });
     }
 
     // Clear the cookie regardless
@@ -188,7 +203,7 @@ exports.logout = async (req, res) => {
 
     res.json({ message: "Logged out successfully." });
   } catch (error) {
-    // Even if token verification fails, clear the cookie
+    // Even if the session couldn't be ended, clear the cookie
     res.clearCookie("refreshToken");
     res.json({ message: "Logged out." });
   }
@@ -209,15 +224,15 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ message: PASSWORD_MESSAGE });
     }
 
-    // A new refresh token signs out every other device and keeps this one
-    const refreshToken = generateRefreshToken(user._id);
+    // Replacing the whole list logs out every other device and keeps this one
+    const { token, session } = createSession(user._id);
     user.password = await bcrypt.hash(newPassword, 12);
-    user.refreshToken = refreshToken;
+    user.sessions = [session];
     user.resetTokenHash = null;
     user.resetTokenExpires = null;
     await user.save();
 
-    setRefreshCookie(res, refreshToken);
+    setRefreshCookie(res, token);
     res.json({ message: "Password changed.", accessToken: generateAccessToken(user._id) });
   } catch (error) {
     console.error("Change password error:", error);
@@ -245,8 +260,7 @@ exports.forgotPassword = async (req, res) => {
       await user.save();
 
       // After the # so the token never reaches server logs
-      const site = process.env.CLIENT_URL || "http://localhost:5173";
-      const link = `${site}/reset-password#${token}`;
+      const link = `${SITE_URL}/reset-password#${token}`;
       if (printLink) {
         console.log(`\n🔑 Password reset link (email isn't set up):\n${link}\n`);
       } else {
@@ -283,7 +297,7 @@ exports.resetPassword = async (req, res) => {
       { resetTokenHash: hashToken(String(token)), resetTokenExpires: { $gt: new Date() } },
       {
         password: hashedPassword,
-        refreshToken: null, // signs out every device
+        sessions: [], // logs out every device
         resetTokenHash: null,
         resetTokenExpires: null,
       }

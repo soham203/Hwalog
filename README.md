@@ -74,7 +74,7 @@ The server reads these from `server/.env`:
 | `JWT_SECRET` | Yes | Signs the short-lived access tokens |
 | `JWT_REFRESH_SECRET` | Yes | Signs the tokens that keep you logged in |
 | `PORT` | No | Server port, 5000 by default |
-| `CLIENT_URL` | No | Address of the client, `http://localhost:5173` by default |
+| `CLIENT_URL` | No | Address people open the app at. Render's own address or `http://localhost:5173` by default |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | No | Email account that sends password reset links |
 | `MAIL_FROM` | No | Sender shown on those emails, `SMTP_USER` by default |
 | `DNS_SERVERS` | No | DNS servers to use if you get a `querySrv ETIMEOUT` error |
@@ -95,12 +95,24 @@ server/             Express API
   controllers/      What each endpoint does
   models/           MongoDB schemas
   lib/              Email, reading history and image checks
+render.yaml         Hosting setup for Render
 ```
 
-## Known limits
+## Put it online
 
-- Logging in on a second device logs out the first one.
-- Repeated login attempts aren't limited yet. Add a limit before putting the server online.
+In production the server also delivers the built client, so the whole app runs as one web service. [render.yaml](render.yaml) sets that up on [Render](https://render.com)'s free plan:
+
+1. In `render.yaml`, set `region` to the one nearest your database.
+2. In Render, choose **New > Blueprint**, connect this repository, and enter your `MONGO_URI` when asked. Render creates the other secrets.
+3. In MongoDB Atlas, open **Network Access** and allow the service to connect. Use the outbound addresses from the service's **Connect** menu in Render if it lists them. Otherwise allow access from anywhere (`0.0.0.0/0`) and make sure the database user has a long random password.
+4. If the first deploy failed because the database refused the connection, choose **Manual Deploy** to try again.
+
+On another host, build and start it from the repository's root with the `buildCommand` and `startCommand` in `render.yaml`. Set `NODE_ENV=production`, `CLIENT_URL` to the site's address, and the required settings above.
+
+Two limits of Render's free plan:
+
+- The app goes to sleep after 15 minutes without visitors. The next visit takes about a minute to load.
+- Email ports 25, 465 and 587 are blocked, so password reset emails need a provider that also accepts another port, such as 2525.
 
 ## Contributing
 
