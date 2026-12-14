@@ -27,7 +27,12 @@ HwaLog keeps track of what you read. It doesn't host or link to any chapters its
 
 You need [Node.js](https://nodejs.org) 22.12 or later and a MongoDB database. A free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster works.
 
-1. Clone this repository and open its folder.
+1. Get the code:
+
+   ```bash
+   git clone https://github.com/soham203/Hwalog.git
+   cd Hwalog
+   ```
 
 2. Set up the server:
 
