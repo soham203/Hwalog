@@ -13,6 +13,15 @@
 
 const ListItem = require("../models/ListItem");
 
+const EDITABLE = [
+  "status",
+  "chaptersRead",
+  "totalChapters",
+  "userRating",
+  "notes",
+  "readLink",
+];
+
 // ── GET ALL LIST ITEMS ──────────────────────────────────────
 exports.getList = async (req, res) => {
   try {
@@ -82,7 +91,11 @@ exports.addItem = async (req, res) => {
 exports.updateItem = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
+    // Only these fields can be changed, so a request can't alter the owner
+    const updates = {};
+    for (const field of EDITABLE) {
+      if (req.body[field] !== undefined) updates[field] = req.body[field];
+    }
 
     // findOneAndUpdate ensures the item belongs to this user
     const item = await ListItem.findOneAndUpdate(

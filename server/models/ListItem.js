@@ -72,6 +72,15 @@ const listItemSchema = new mongoose.Schema(
       default: "",
       maxlength: [500, "Notes cannot exceed 500 characters"],
     },
+    // Where the user reads this series: a web page or a Kotatsu share link.
+    // Only these schemes are allowed because the app turns it into a button.
+    readLink: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: [1000, "That link is too long"],
+      match: [/^((https?|kotatsu):\/\/\S+)?$/i, "Links must start with https:// or kotatsu://"],
+    },
     addedAt: {
       type: Date,
       default: Date.now,

@@ -6,8 +6,12 @@ import api from "../api/axios";
 import useMangaList from "../hooks/useMangaList";
 import useAdvance from "../hooks/useAdvance";
 import { useToast } from "../context/ToastContext";
+import { useMoments } from "../context/momentsContext";
+import { isKotatsuLink, readHref } from "../lib/readLink";
 import Cover from "../components/Cover";
 import EditModal from "../components/EditModal";
+import MomentRow from "../components/MomentRow";
+import OpenLink from "../components/OpenLink";
 import ProgressBar from "../components/ProgressBar";
 import { STATUS_LABELS, canAdvance, isCaughtUp, progressText } from "../lib/library";
 
@@ -98,9 +102,40 @@ const Tracking = ({ item, loading, error, retry, onAdd, onAdvance, advancing, on
             {isCaughtUp(item) ? "Mark completed" : `Mark ch. ${item.chaptersRead + 1} read`}
           </button>
         )}
+        <OpenLink item={item} className={`${secondary} inline-flex items-center gap-1`} />
         <button onClick={onEdit} className={secondary}>Edit</button>
       </div>
+      {isKotatsuLink(item.readLink) && !readHref(item.readLink) && (
+        <p className="mt-3 text-sm text-text-muted">Linked to Kotatsu. Open this page on your phone to jump there.</p>
+      )}
     </div>
+  );
+};
+
+const SeriesMoments = ({ id, item }) => {
+  const { moments, openEditor } = useMoments();
+  const own = moments.filter((m) => m.mangaId === id).sort((a, b) => a.chapter - b.chapter);
+  if (!item && own.length === 0) return null;
+  return (
+    <section>
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="font-heading text-xl font-bold">Moments</h2>
+        {item && (
+          <button onClick={() => openEditor({ item, chapter: item.chaptersRead || "" })} className={secondary}>
+            Save a moment
+          </button>
+        )}
+      </div>
+      {own.length ? (
+        <ul className="mt-1 divide-y divide-border">
+          {own.map((moment) => (
+            <MomentRow key={moment._id} moment={moment} onEdit={() => openEditor({ moment })} />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-text-muted">Save a chapter you'll want to find again, with a note about why.</p>
+      )}
+    </section>
   );
 };
 
@@ -234,6 +269,8 @@ const DetailContent = ({ id }) => {
               <button onClick={() => setAttempt((n) => n + 1)} className="font-semibold text-accent underline">Try again</button>
             </p>
           )}
+
+          <SeriesMoments id={id} item={item} />
 
           {fetched?.description && <Description text={plain(fetched.description)} />}
 

@@ -41,14 +41,17 @@ app.use(cookieParser());
 // Each route file handles a group of endpoints:
 // /api/auth   → register, login, refresh token, logout
 // /api/list   → CRUD operations for user's manga tracking list
+// /api/moments → saved chapters with a note
 // /api/manga  → proxy to MangaDex API (avoids CORS issues in browser)
 
 const authRoutes = require("./routes/auth");
 const listRoutes = require("./routes/list");
+const momentRoutes = require("./routes/moments");
 const mangaRoutes = require("./routes/manga");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/list", listRoutes);
+app.use("/api/moments", momentRoutes);
 app.use("/api/manga", mangaRoutes);
 
 // ── Health Check ────────────────────────────────────────────

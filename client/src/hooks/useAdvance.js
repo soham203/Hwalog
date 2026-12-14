@@ -3,10 +3,12 @@
 
 import { useState } from "react";
 import { useToast } from "../context/ToastContext";
+import { useMoments } from "../context/momentsContext";
 import { isCaughtUp } from "../lib/library";
 
 const useAdvance = ({ updateItem, incrementChapter }) => {
   const { showToast } = useToast();
+  const { openEditor } = useMoments();
   const [busyIds, setBusyIds] = useState([]);
 
   const undo = async (id, previous) => {
@@ -45,7 +47,13 @@ const useAdvance = ({ updateItem, incrementChapter }) => {
             : `${item.title}: ch. ${updated.chaptersRead} read`;
       showToast(message, "success", {
         key: item._id,
-        action: { label: "Undo", onClick: () => undo(item._id, previous) },
+        actions: [
+          { label: "Undo", onClick: () => undo(item._id, previous) },
+          {
+            label: "Save moment",
+            onClick: () => openEditor({ item: updated, chapter: updated.chaptersRead }),
+          },
+        ],
       });
     } catch (err) {
       showToast(err.response?.data?.message || "Couldn't save that chapter. Try again.", "error");

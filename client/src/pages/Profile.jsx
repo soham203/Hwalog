@@ -14,12 +14,13 @@ const ADULT_OPTIONS = [
 
 export default function Profile() {
   const { user, logout } = useAuth();
-  const { adult, setAdult, setQuery } = useUi();
+  const { adult, setAdult, setQuery, setMomentQuery } = useUi();
   const { stats, loading, error, fetchList } = useMangaList();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
     setQuery("");
+    setMomentQuery("");
     await logout();
     navigate("/login");
   };

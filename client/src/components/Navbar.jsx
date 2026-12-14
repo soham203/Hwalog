@@ -5,7 +5,7 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useUi } from "../context/uiContext";
-import { CloseIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
+import { BookmarkIcon, CloseIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
 
 const Logo = ({ compact }) => (
   <>
@@ -19,16 +19,20 @@ const Logo = ({ compact }) => (
 );
 
 const SearchBox = () => {
-  const { query, setQuery } = useUi();
+  const ui = useUi();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const onMoments = pathname === "/moments";
+  const query = onMoments ? ui.momentQuery : ui.query;
+  const setQuery = onMoments ? ui.setMomentQuery : ui.setQuery;
+  const label = onMoments ? "Search your moments" : "Search your library";
 
   return (
     <form
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        if (pathname !== "/") navigate("/");
+        if (pathname !== "/" && !onMoments) navigate("/");
       }}
       className="relative flex-1 max-w-xl"
     >
@@ -37,8 +41,8 @@ const SearchBox = () => {
         id="library-search"
         type="text"
         enterKeyHint="search"
-        aria-label="Search your library"
-        placeholder="Search your library"
+        aria-label={label}
+        placeholder={label}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         className="w-full h-11 pl-10 pr-11 rounded-lg bg-bg-input border border-border text-base placeholder-text-muted hover:border-border-hover focus:border-accent focus:outline-none"
@@ -76,6 +80,11 @@ const Navbar = () => {
     if (pathname !== "/") navigate("/");
   };
 
+  const topLink = ({ isActive }) =>
+    `min-h-11 px-3 flex items-center rounded-lg font-semibold ${
+      isActive ? "text-text-primary" : "text-text-muted hover:text-text-primary"
+    }`;
+
   const tab = ({ isActive }) =>
     `flex flex-col items-center justify-center gap-1 text-xs font-medium ${
       isActive ? "text-text-primary" : "text-text-muted"
@@ -88,6 +97,10 @@ const Navbar = () => {
           <Link to="/" onClick={() => setQuery("")} aria-label="MangaTrack home" className="flex items-center gap-2.5">
             <Logo compact />
           </Link>
+          <nav aria-label="Main" className="hidden md:flex items-center gap-1 -mx-3">
+            <NavLink to="/" end className={topLink}>Library</NavLink>
+            <NavLink to="/moments" className={topLink}>Moments</NavLink>
+          </nav>
           <SearchBox />
           <div className="hidden md:flex items-center gap-4 ml-auto">
             <button
@@ -112,8 +125,9 @@ const Navbar = () => {
         aria-label="Main"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-bg-card border-t border-border pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-3 h-16">
+        <div className="grid grid-cols-4 h-16">
           <NavLink to="/" end className={tab}><HomeIcon />Library</NavLink>
+          <NavLink to="/moments" className={tab}><BookmarkIcon />Moments</NavLink>
           <button onClick={openAdd} className="flex flex-col items-center justify-center gap-1 text-xs font-medium text-accent">
             <PlusIcon />Add title
           </button>

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Cover from "./Cover";
 import Dialog from "./Dialog";
+import { extractLink, isKotatsuLink, isReadLink } from "../lib/readLink";
 import { STATUSES, STATUS_LABELS } from "../lib/library";
 
 const toCount = (value) => Math.max(0, parseInt(value, 10) || 0);
@@ -29,6 +30,7 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
     totalChapters: item.totalChapters ? String(item.totalChapters) : "",
     userRating: item.userRating ?? null,
     notes: item.notes || "",
+    readLink: item.readLink || "",
   };
   const [form, setForm] = useState(initial);
   const [confirm, setConfirm] = useState(null); // null | "remove" | "discard"
@@ -73,6 +75,11 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
       setError(`You've entered ${read} chapters read, but the total is ${total}.`);
       return;
     }
+    const readLink = extractLink(form.readLink);
+    if (readLink && !isReadLink(readLink)) {
+      setError("That link doesn't look right. It should start with https://");
+      return;
+    }
     run(
       () =>
         onUpdate(item._id, {
@@ -81,6 +88,7 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
           totalChapters: total,
           userRating: form.userRating,
           notes: form.notes,
+          readLink,
         }),
       "Your changes weren't saved. Try again."
     );
@@ -193,6 +201,25 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
             )}
           </Field>
 
+          <Field label="Where you read it">
+            <input
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              aria-label="Link to where you read it"
+              aria-describedby="read-link-hint"
+              placeholder="Paste a link"
+              value={form.readLink}
+              onChange={(e) => set({ readLink: e.target.value })}
+              className="block w-full h-12 px-3 rounded-lg bg-bg-primary border border-border placeholder-text-muted hover:border-border-hover focus:border-accent focus:outline-none"
+            />
+            <p id="read-link-hint" className="mt-2 text-sm text-text-muted">
+              {isKotatsuLink(extractLink(form.readLink))
+                ? "Kotatsu links open on your Android phone, not on a computer."
+                : "A web page, or the link from Share in Kotatsu."}
+            </p>
+          </Field>
+
           <Field label="Notes">
             <textarea
               aria-label="Notes"
@@ -211,7 +238,7 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
             <div role="alert" className="flex flex-wrap items-center gap-3">
               <p className="flex-1 min-w-40 text-sm font-medium">
                 {confirm === "remove"
-                  ? "Remove this title and its progress?"
+                  ? "Remove this title and its progress? Saved moments are kept."
                   : "Discard your changes?"}
               </p>
               <button type="button" onClick={() => setConfirm(null)} className={ghostClass}>
