@@ -8,6 +8,7 @@
 const express = require("express");
 const router = express.Router();
 const listController = require("../controllers/listController");
+const coverController = require("../controllers/coverController");
 const auth = require("../middleware/auth");
 
 // All list routes require authentication
@@ -27,5 +28,23 @@ router.delete("/:id", listController.deleteItem);
 
 // PATCH  /api/list/:id/chapter → Increment chapter count by 1
 router.patch("/:id/chapter", listController.incrementChapter);
+
+// PUT    /api/list/:id/cover → Upload your own cover (the body is the image)
+router.put(
+  "/:id/cover",
+  express.raw({ type: "image/*", limit: "1mb" }),
+  coverController.uploadCover
+);
+
+// DELETE /api/list/:id/cover → Go back to the MangaDex cover
+router.delete("/:id/cover", coverController.removeCover);
+
+// Uploads over the limit fail before reaching the controller
+router.use((err, req, res, next) => {
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ message: "That image is too large." });
+  }
+  next(err);
+});
 
 module.exports = router;

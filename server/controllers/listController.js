@@ -11,6 +11,7 @@
 //   incrementChapter→ quick +1 chapter, used by the "+Ch" button
 // ============================================================
 
+const CoverImage = require("../models/CoverImage");
 const ListItem = require("../models/ListItem");
 
 const EDITABLE = [
@@ -133,6 +134,7 @@ exports.deleteItem = async (req, res) => {
       return res.status(404).json({ message: "Item not found." });
     }
 
+    await CoverImage.deleteMany({ itemId: item._id });
     res.json({ message: "Item removed from list." });
   } catch (error) {
     console.error("Delete item error:", error);

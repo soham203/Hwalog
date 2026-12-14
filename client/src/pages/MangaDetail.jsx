@@ -7,6 +7,7 @@ import useMangaList from "../hooks/useMangaList";
 import useAdvance from "../hooks/useAdvance";
 import { useToast } from "../context/ToastContext";
 import { useMoments } from "../context/momentsContext";
+import { coverOf } from "../lib/covers";
 import { byChapter } from "../lib/moments";
 import { isKotatsuLink, readHref } from "../lib/readLink";
 import Cover from "../components/Cover";
@@ -250,7 +251,7 @@ const DetailContent = ({ id }) => {
       {back}
       <div className="mt-2 grid grid-cols-[7.5rem_1fr] md:grid-cols-[16rem_1fr] gap-x-5 md:gap-x-10 gap-y-6">
         <div className="md:row-span-2">
-          <Cover src={manga.coverUrl} title={manga.title} isNSFW={manga.isNSFW} badge={false} />
+          <Cover src={item?.customCover ? coverOf(item) : manga.coverUrl} title={manga.title} isNSFW={manga.isNSFW} badge={false} />
         </div>
 
         <header className="min-w-0 self-end md:self-start">
@@ -310,6 +311,10 @@ const DetailContent = ({ id }) => {
           onUpdate={async (itemId, updates) => {
             await list.updateItem(itemId, updates);
             showToast("Changes saved", "success");
+          }}
+          onUpdateCover={async (itemId, image) => {
+            await list.updateCover(itemId, image);
+            showToast(image ? "Cover updated" : "Back to the default cover", "success", { key: "cover" });
           }}
           onDelete={async (itemId) => {
             await list.deleteItem(itemId);

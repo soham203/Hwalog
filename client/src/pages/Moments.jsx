@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import useMangaList from "../hooks/useMangaList";
 import { useMoments } from "../context/momentsContext";
 import { useUi } from "../context/uiContext";
+import { coverOf } from "../lib/covers";
 import { filterMoments, groupBySeries, momentCount } from "../lib/moments";
 import Cover from "../components/Cover";
 import Message from "../components/Message";
@@ -27,6 +28,9 @@ export default function Moments() {
   const filtering = Boolean(momentQuery.trim() || tag);
   const matches = filterMoments(visible, momentQuery, tag);
   const groups = groupBySeries(matches);
+
+  // Moments keep a copy of the default cover; prefer the library's current one
+  const coverFor = (group) => coverOf(items.find((i) => i.mangaId === group.mangaId) ?? group);
 
   const add = () => openEditor({ items });
 
@@ -81,7 +85,7 @@ export default function Moments() {
                 className="group flex items-center gap-3 rounded-lg"
               >
                 <span className="w-10 shrink-0">
-                  <Cover src={group.coverUrl} title="" isNSFW={group.isNSFW} size={256} badge={false} />
+                  <Cover src={coverFor(group)} title="" isNSFW={group.isNSFW} size={256} badge={false} />
                 </span>
                 <span className="font-heading text-lg font-bold leading-snug group-hover:underline">{group.title}</span>
               </Link>
@@ -100,7 +104,7 @@ export default function Moments() {
         {groups.map((group) => (
           <li key={group.mangaId} className="min-w-0">
             <Link to={`/moments/${group.mangaId}`} className="group block rounded-lg">
-              <Cover src={group.coverUrl} title={group.title} isNSFW={group.isNSFW} />
+              <Cover src={coverFor(group)} title={group.title} isNSFW={group.isNSFW} />
               <h2 className="mt-2 text-sm font-semibold leading-snug line-clamp-2">{group.title}</h2>
               <p className="mt-0.5 text-[13px] text-text-muted tabular-nums">{momentCount(group.moments.length)}</p>
             </Link>

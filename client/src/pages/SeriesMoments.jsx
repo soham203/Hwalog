@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import useMangaList from "../hooks/useMangaList";
 import { useMoments } from "../context/momentsContext";
 import { useUi } from "../context/uiContext";
+import { coverOf } from "../lib/covers";
 import { byChapter, filterMoments, momentCount } from "../lib/moments";
 import Cover from "../components/Cover";
 import Message from "../components/Message";
@@ -57,7 +58,7 @@ const Content = ({ id }) => {
       <>
         <header className="mt-2 flex gap-4 md:gap-6">
           <Link to={`/manga/${id}`} aria-label={`${series.title} details`} className="group w-20 md:w-28 shrink-0 self-start rounded-lg">
-            <Cover src={series.coverUrl} title="" isNSFW={series.isNSFW} size={256} badge={false} />
+            <Cover src={coverOf(item ?? series)} title="" isNSFW={series.isNSFW} size={256} badge={false} />
           </Link>
           <div className="min-w-0 flex flex-col">
             <h1 className="font-heading text-2xl md:text-3xl font-bold leading-tight break-words">{series.title}</h1>

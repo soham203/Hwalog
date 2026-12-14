@@ -52,6 +52,16 @@ const useMangaList = () => {
     return data;
   };
 
+  // ── Own cover: pass an image to set it, or null for the default ──
+  const updateCover = async (id, image) => {
+    const url = `/list/${id}/cover`;
+    const { data } = image
+      ? await api.put(url, image, { headers: { "Content-Type": image.type } })
+      : await api.delete(url);
+    setItems((prev) => prev.map((item) => (item._id === id ? data : item)));
+    return data;
+  };
+
   // ── Delete item ───────────────────────────────────────────
   const deleteItem = async (id) => {
     await api.delete(`/list/${id}`);
@@ -91,6 +101,7 @@ const useMangaList = () => {
     fetchList,
     addItem,
     updateItem,
+    updateCover,
     deleteItem,
     incrementChapter,
   };

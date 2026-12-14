@@ -34,6 +34,11 @@ const listItemSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // Key of the user's own cover (see CoverImage). Empty = use coverUrl.
+    customCover: {
+      type: String,
+      default: "",
+    },
     type: {
       type: String,
       enum: ["Manga", "Manhwa", "Manhua", "Other"],

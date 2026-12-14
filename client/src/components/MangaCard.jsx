@@ -2,6 +2,7 @@
 
 import { Link } from "react-router-dom";
 import Cover from "./Cover";
+import { coverOf } from "../lib/covers";
 import { EditIcon } from "./icons";
 import { STATUS_LABELS, canAdvance, isCaughtUp, progressText } from "../lib/library";
 
@@ -16,7 +17,7 @@ const MangaCard = ({ item, busy, showStatus, onAdvance, onEdit }) => {
     <li className="min-w-0">
       <div className="relative">
         <Link to={`/manga/${item.mangaId}`} aria-label={item.title} className="group block rounded-lg">
-          <Cover src={item.coverUrl} title={item.title} isNSFW={item.isNSFW} />
+          <Cover src={coverOf(item)} title={item.title} isNSFW={item.isNSFW} />
         </Link>
         {canAdvance(item) && !isCaughtUp(item) && (
           <button

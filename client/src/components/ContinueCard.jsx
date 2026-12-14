@@ -2,6 +2,7 @@
 
 import { Link } from "react-router-dom";
 import Cover from "./Cover";
+import { coverOf } from "../lib/covers";
 import OpenLink from "./OpenLink";
 import ProgressBar from "./ProgressBar";
 import { isCaughtUp, progressText } from "../lib/library";
@@ -9,7 +10,7 @@ import { isCaughtUp, progressText } from "../lib/library";
 const ContinueCard = ({ item, busy, onAdvance }) => (
   <li className="relative w-40 sm:w-44 shrink-0 snap-start flex flex-col">
     <Link to={`/manga/${item.mangaId}`} className="group block rounded-lg">
-      <Cover src={item.coverUrl} title={item.title} isNSFW={item.isNSFW} />
+      <Cover src={coverOf(item)} title={item.title} isNSFW={item.isNSFW} />
       <h3 className="mt-3 text-[15px] font-semibold leading-snug line-clamp-2 min-h-[2lh]">
         {item.title}
       </h3>

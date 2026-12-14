@@ -2,7 +2,7 @@
 // Mounted only while open, so its form always starts from the saved item.
 
 import { useState } from "react";
-import Cover from "./Cover";
+import CoverPicker from "./CoverPicker";
 import Dialog from "./Dialog";
 import { extractLink, isKotatsuLink, isReadLink } from "../lib/readLink";
 import { STATUSES, STATUS_LABELS } from "../lib/library";
@@ -23,7 +23,7 @@ const stepClass =
 const ghostClass =
   "min-h-11 px-4 rounded-lg border border-border hover:border-border-hover font-semibold";
 
-const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
+const EditModal = ({ item, onClose, onUpdate, onUpdateCover, onDelete }) => {
   const initial = {
     status: item.status,
     chaptersRead: String(item.chaptersRead ?? 0),
@@ -33,6 +33,7 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
     readLink: item.readLink || "",
   };
   const [form, setForm] = useState(initial);
+  const [cover, setCover] = useState(undefined); // see CoverPicker
   const [confirm, setConfirm] = useState(null); // null | "remove" | "discard"
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +44,8 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
     setConfirm(null);
   };
 
-  const dirty = Object.keys(initial).some((key) => form[key] !== initial[key]);
+  const formDirty = Object.keys(initial).some((key) => form[key] !== initial[key]);
+  const dirty = formDirty || cover !== undefined;
   const read = toCount(form.chaptersRead);
   const total = toCount(form.totalChapters) || null;
 
@@ -80,35 +82,35 @@ const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
       setError("That link doesn't look right. It should start with https://");
       return;
     }
-    run(
-      () =>
-        onUpdate(item._id, {
+    run(async () => {
+      if (cover !== undefined) await onUpdateCover(item._id, cover?.blob ?? null);
+      // Skipped for a cover-only change, so it doesn't count as reading activity
+      if (formDirty) {
+        await onUpdate(item._id, {
           status: form.status,
           chaptersRead: read,
           totalChapters: total,
           userRating: form.userRating,
           notes: form.notes,
           readLink,
-        }),
-      "Your changes weren't saved. Try again."
-    );
+        });
+      }
+    }, "Your changes weren't saved. Try again.");
   };
 
   return (
     <Dialog title="Edit" side="panel" onClose={requestClose}>
       <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-7">
-          <div className="flex items-center gap-4">
-            <div className="w-14 shrink-0">
-              <Cover src={item.coverUrl} title="" isNSFW={item.isNSFW} size={256} badge={false} />
-            </div>
-            <div className="min-w-0">
-              <p className="font-semibold leading-snug line-clamp-2">{item.title}</p>
-              <p className="mt-0.5 text-sm text-text-muted">
-                {[item.type, item.isNSFW && "18+"].filter(Boolean).join(" · ")}
-              </p>
-            </div>
-          </div>
+          <CoverPicker
+            item={item}
+            value={cover}
+            onChange={(value) => {
+              setCover(value);
+              setError("");
+              setConfirm(null);
+            }}
+          />
 
           <Field label="Status">
             <div className="flex flex-wrap gap-2">

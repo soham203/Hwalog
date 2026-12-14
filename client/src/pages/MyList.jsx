@@ -47,7 +47,7 @@ export default function MyList() {
   const { showToast } = useToast();
   const { query, addQuery, setAddQuery, adult } = useUi();
   const {
-    items, loading, error, fetchList, addItem, updateItem, deleteItem, incrementChapter,
+    items, loading, error, fetchList, addItem, updateItem, updateCover, deleteItem, incrementChapter,
   } = useMangaList();
 
   const [filter, setFilter] = useState("All");
@@ -73,6 +73,11 @@ export default function MyList() {
 
   // ── Actions ────────────────────────────────────────────────
   // The dialogs show their own errors, so these only report success.
+  const handleUpdateCover = async (id, image) => {
+    await updateCover(id, image);
+    showToast(image ? "Cover updated" : "Back to the default cover", "success", { key: "cover" });
+  };
+
   const handleUpdate = async (id, updates) => {
     await updateItem(id, updates);
     showToast("Changes saved", "success");
@@ -231,6 +236,7 @@ export default function MyList() {
           item={editItem}
           onClose={() => setEditItem(null)}
           onUpdate={handleUpdate}
+          onUpdateCover={handleUpdateCover}
           onDelete={handleDelete}
         />
       )}
