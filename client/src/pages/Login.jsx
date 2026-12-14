@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import LogoMark from "../components/LogoMark";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -36,9 +37,7 @@ const Login = () => {
       <div className="w-full max-w-md animate-slide-up">
         {/* ── Header ─────────────────────────────────── */}
         <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-accent flex items-center justify-center text-on-accent font-heading text-3xl font-bold mx-auto mb-4">
-            M
-          </div>
+          <LogoMark className="size-16 mx-auto mb-4" />
           <h1
             className="text-4xl font-bold text-white mb-2"
             style={{ fontFamily: "var(--font-heading)" }}
@@ -46,7 +45,7 @@ const Login = () => {
             Welcome back
           </h1>
           <p className="text-text-secondary">
-            Sign in to manage your reading list
+            Your manhwa reading log
           </p>
         </div>
 

@@ -61,7 +61,7 @@ app.use("/api/manga", mangaRoutes);
 // Simple endpoint to verify the server is running
 app.get("/", (req, res) => {
   res.json({
-    message: "Manhwa Tracker API is running 🔥",
+    message: "HwaLog API is running",
     version: "1.0.0",
   });
 });

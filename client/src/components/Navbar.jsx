@@ -5,15 +5,14 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useUi } from "../context/uiContext";
+import LogoMark from "./LogoMark";
 import { BookmarkIcon, CloseIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
 
 const Logo = ({ compact }) => (
   <>
-    <span className="size-9 shrink-0 rounded-lg bg-accent text-on-accent grid place-items-center font-heading font-bold text-lg">
-      M
-    </span>
+    <LogoMark />
     <span className={`font-heading font-bold text-lg ${compact ? "hidden md:inline" : ""}`}>
-      MangaTrack
+      HwaLog
     </span>
   </>
 );
@@ -97,7 +96,7 @@ const Navbar = () => {
     <>
       <header className="sticky top-0 z-40 bg-bg-primary border-b border-border">
         <div className="max-w-[1248px] mx-auto h-16 px-4 md:px-6 flex items-center gap-3 md:gap-8">
-          <Link to="/" onClick={() => setQuery("")} aria-label="MangaTrack home" className="flex items-center gap-2.5">
+          <Link to="/" onClick={() => setQuery("")} aria-label="HwaLog home" className="flex items-center gap-2.5">
             <Logo compact />
           </Link>
           <nav aria-label="Main" className="hidden md:flex items-center gap-1 -mx-3">

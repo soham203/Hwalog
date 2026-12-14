@@ -1,7 +1,7 @@
 {
   "name": "manhwa-tracker-server",
   "version": "1.0.0",
-  "description": "Backend API for Manhwa Tracker — MyAnimeList for adult manhwa/manga",
+  "description": "Backend API for HwaLog, a manhwa reading log",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
