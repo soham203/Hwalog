@@ -5,9 +5,11 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import { UiProvider } from "./context/UiProvider";
 import Navbar from "./components/Navbar";
 import MyList from "./pages/MyList";
 import MangaDetail from "./pages/MangaDetail";
+import Profile from "./pages/Profile";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 
@@ -71,6 +73,14 @@ const AppContent = () => {
           }
         />
         <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/login"
           element={
             <PublicRoute>
@@ -98,7 +108,9 @@ function App() {
     <Router>
       <AuthProvider>
         <ToastProvider>
-          <AppContent />
+          <UiProvider>
+            <AppContent />
+          </UiProvider>
         </ToastProvider>
       </AuthProvider>
     </Router>

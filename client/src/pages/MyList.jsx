@@ -1,408 +1,276 @@
 // ============================================================
-// My List Page — User's original design, wired to real data
+// Home: "Continue reading" shelf + the full library
 // ============================================================
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
 import useMangaList from "../hooks/useMangaList";
 import { useToast } from "../context/ToastContext";
+import { useUi } from "../context/uiContext";
+import { SORTS, STATUSES, STATUS_LABELS, isCaughtUp } from "../lib/library";
+import ContinueCard from "../components/ContinueCard";
+import MangaCard from "../components/MangaCard";
 import SearchModal from "../components/SearchModal";
 import EditModal from "../components/EditModal";
 
-const TABS = ["Reading", "Completed", "On Hold", "Dropped", "Plan to Read"];
+const SHELF_SIZE = 6;
+const GRID =
+  "grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-4 gap-y-7 md:gap-x-5";
 
-const STATUS_COLORS = {
-  Reading: "#FF6B35",
-  Completed: "#06D6A0",
-  "On Hold": "#FFD166",
-  Dropped: "#EF476F",
-  "Plan to Read": "#118AB2",
-};
-
-const StarRating = ({ rating }) => {
-  if (!rating) return <span style={{ color: "#555", fontSize: "12px" }}>Not rated</span>;
-  const display = typeof rating === "number" ? rating.toFixed(1) : rating;
-  return (
-    <span style={{ color: "#FF6B35", fontWeight: 700, fontSize: "13px", letterSpacing: "0.5px" }}>
-      ★ {display}
-    </span>
-  );
-};
-
-const ProgressBar = ({ current, total }) => {
-  const pct = !total ? 50 : Math.min(100, (current / total) * 100);
-  return (
-    <div className="w-full bg-[#1e1e2e] rounded-full h-1.5 mt-2 overflow-hidden">
-      <div 
-        className="h-full rounded-full transition-all duration-300 ease-out"
-        style={{
-          width: `${pct}%`,
-          background: total && current >= total
-            ? "linear-gradient(90deg, #06D6A0, #06D6A0)"
-            : "linear-gradient(90deg, #FF6B35, #ff9a6c)",
-        }} 
-      />
-    </div>
-  );
-};
-
-const MangaCard = ({ item, accentColor, onIncrement, onEdit, onNavigate }) => {
-  const [hovered, setHovered] = useState(false);
-
-  return (
-    <div
-      onClick={() => onNavigate(item.mangaId)}
-      className="group relative flex flex-row gap-4 p-3 sm:p-4 rounded-2xl overflow-hidden cursor-pointer transition-all duration-250 ease-out"
-      style={{
-        background: hovered ? "#16162a" : "#0f0f1e",
-        border: `1px solid ${hovered ? accentColor : "#1e1e35"}`,
-        transform: hovered ? "translateY(-2px)" : "none",
-        boxShadow: hovered ? `0 8px 32px ${accentColor}22` : "none",
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      {/* NSFW Badge */}
-      {item.isNSFW && (
-        <div style={{
-          position: "absolute", top: 12, left: 12,
-          background: "#EF476F", color: "#fff",
-          fontSize: 9, fontWeight: 800, letterSpacing: 1,
-          padding: "2px 7px", borderRadius: 99, textTransform: "uppercase",
-          zIndex: 2,
-        }}>18+</div>
-      )}
-
-      {/* Cover */}
-      <div style={{ flexShrink: 0, position: "relative" }}>
-        <img
-          src={item.coverUrl || `https://placehold.co/180x260/1a1a2e/FF6B35?text=${encodeURIComponent(item.title?.substring(0, 12) || "Cover")}&font=montserrat`}
-          alt={item.title}
-          style={{
-            width: 72, height: 104, borderRadius: 10,
-            objectFit: "cover", display: "block",
-            border: `2px solid ${accentColor}44`
-          }}
-          onError={(e) => {
-            e.target.src = `https://placehold.co/180x260/1a1a2e/FF6B35?text=${encodeURIComponent(item.title?.substring(0, 12) || "Cover")}&font=montserrat`;
-          }}
-        />
+const Skeleton = () => (
+  <div role="status" aria-label="Loading your library" className={GRID}>
+    {Array.from({ length: 12 }, (_, i) => (
+      <div key={i} className="animate-pulse">
+        <div className="aspect-[2/3] rounded-lg bg-bg-card" />
+        <div className="mt-3 h-4 w-3/4 rounded bg-bg-card" />
       </div>
+    ))}
+  </div>
+);
 
-      {/* Info */}
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <span style={{
-              fontSize: 10, fontWeight: 700, letterSpacing: 1,
-              color: accentColor, textTransform: "uppercase",
-              background: `${accentColor}18`, padding: "2px 8px", borderRadius: 99
-            }}>{item.type || "Manga"}</span>
-            <span style={{ fontSize: 10, color: "#555", letterSpacing: 0.5 }}>
-              {item.genres && item.genres.length > 0 ? item.genres[0] : "—"}
-            </span>
-          </div>
-          <div 
-            className="font-['Bebas_Neue',_'Impact',_sans-serif] text-[17px] md:text-[19px] text-white tracking-wide leading-tight mb-1.5 line-clamp-2"
-          >
-            {item.title}
-          </div>
-        </div>
-
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, color: "#888" }}>
-              Ch. <span style={{ color: "#ccc", fontWeight: 700 }}>{item.chaptersRead || 0}</span>
-              {item.totalChapters ? ` / ${item.totalChapters}` : " / ?"}
-            </span>
-            <StarRating rating={item.userRating} />
-          </div>
-          <ProgressBar current={item.chaptersRead || 0} total={item.totalChapters} />
-        </div>
-      </div>
-
-      {/* Quick actions */}
-      <div 
-        className="flex flex-col gap-2 justify-center opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+const Empty = ({ title, body, action, onAction }) => (
+  <div className="py-16 text-center max-w-sm mx-auto">
+    <h3 className="font-heading text-xl font-bold break-words">{title}</h3>
+    <p className="mt-2 text-text-secondary">{body}</p>
+    {action && (
+      <button
+        onClick={onAction}
+        className="mt-6 min-h-11 px-5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent font-semibold max-w-full break-words"
       >
-        <button
-          onClick={(e) => { e.stopPropagation(); onIncrement(item._id); }}
-          style={{
-            background: accentColor, border: "none", borderRadius: 8,
-            color: "#fff", fontSize: 11, fontWeight: 700,
-            padding: "6px 12px", cursor: "pointer", whiteSpace: "nowrap"
-          }}
-        >+ Ch</button>
-        <button
-          onClick={(e) => { e.stopPropagation(); onEdit(item); }}
-          style={{
-            background: "#1e1e35", border: "none", borderRadius: 8,
-            color: "#aaa", fontSize: 11, padding: "6px 12px",
-            cursor: "pointer"
-          }}
-        >Edit</button>
-      </div>
-    </div>
-  );
-};
+        {action}
+      </button>
+    )}
+  </div>
+);
 
 export default function MyList() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
   const { showToast } = useToast();
+  const { query, setQuery, addQuery, setAddQuery, adult } = useUi();
   const {
-    items,
-    loading,
-    error,
-    stats,
-    statusCounts,
-    addItem,
-    updateItem,
-    deleteItem,
-    incrementChapter,
+    items, loading, error, fetchList, addItem, updateItem, deleteItem, incrementChapter,
   } = useMangaList();
 
-  const [activeTab, setActiveTab] = useState("Reading");
-  const [showNSFW, setShowNSFW] = useState(
-    () => localStorage.getItem("hideNSFW") !== "true"
-  );
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [filter, setFilter] = useState("All");
+  const [sort, setSort] = useState("recent");
   const [editItem, setEditItem] = useState(null);
+  const [busyIds, setBusyIds] = useState([]);
 
-  // ── Toast-wrapped actions ──────────────────────────────────
-  const handleIncrement = async (id) => {
+  // ── What to show ───────────────────────────────────────────
+  const visible = adult === "hide" ? items.filter((i) => !i.isNSFW) : items;
+  const hiddenCount = items.length - visible.length;
+  const search = query.trim().toLowerCase();
+
+  const reading = visible.filter((i) => i.status === "Reading");
+  const countFor = (status) =>
+    status === "All" ? visible.length : visible.filter((i) => i.status === status).length;
+
+  const shown = visible.filter(
+    (i) =>
+      (filter === "All" || i.status === filter) &&
+      (!search || i.title.toLowerCase().includes(search))
+  );
+  if (SORTS[sort].compare) shown.sort(SORTS[sort].compare);
+
+  // ── Actions ────────────────────────────────────────────────
+  const undo = async (id, previous) => {
     try {
-      const updated = await incrementChapter(id);
-      showToast(`Chapter ${updated.chaptersRead}! 📖`, "success");
-      if (updated.status === "Completed") {
-        showToast("🎉 Series completed! Status updated.", "success");
-      }
+      await updateItem(id, previous);
     } catch {
-      showToast("Failed to update chapter", "error");
+      showToast("Couldn't undo that. Edit the title to fix it.", "error");
     }
   };
 
-  const handleAdd = async (itemData) => {
+  // Log the next chapter. Titles that were planned or on hold move to Reading.
+  const handleAdvance = async (item) => {
+    if (busyIds.includes(item._id)) return;
+    setBusyIds((ids) => [...ids, item._id]);
+    const previous = { chaptersRead: item.chaptersRead, status: item.status };
+    const next = item.chaptersRead + 1;
+
     try {
-      await addItem(itemData);
-      showToast(`"${itemData.title}" added to your list! ✨`, "success");
+      let updated;
+      if (isCaughtUp(item)) {
+        updated = await updateItem(item._id, { status: "Completed" });
+      } else if (item.status === "Reading") {
+        updated = await incrementChapter(item._id);
+      } else {
+        const finished = item.totalChapters && next >= item.totalChapters;
+        updated = await updateItem(item._id, {
+          chaptersRead: next,
+          status: finished ? "Completed" : "Reading",
+        });
+      }
+
+      const message =
+        updated.status === "Completed"
+          ? `Finished ${item.title}`
+          : updated.status !== previous.status
+            ? `${item.title} moved to Reading, ch. ${updated.chaptersRead}`
+            : `${item.title}: ch. ${updated.chaptersRead} read`;
+      showToast(message, "success", {
+        key: item._id,
+        action: { label: "Undo", onClick: () => undo(item._id, previous) },
+      });
     } catch (err) {
-      showToast(err.response?.data?.message || "Failed to add", "error");
-      throw err;
+      showToast(err.response?.data?.message || "Couldn't save that chapter. Try again.", "error");
+    } finally {
+      setBusyIds((ids) => ids.filter((id) => id !== item._id));
     }
+  };
+
+  // The dialogs show their own errors, so these only report success.
+  const handleAdd = async (itemData) => {
+    await addItem(itemData);
+    setQuery("");
+    showToast(`Added ${itemData.title}`, "success");
   };
 
   const handleUpdate = async (id, updates) => {
-    try {
-      await updateItem(id, updates);
-      showToast("Entry updated! ✓", "success");
-    } catch (err) {
-      showToast(err.response?.data?.message || "Update failed", "error");
-      throw err;
-    }
+    await updateItem(id, updates);
+    showToast("Changes saved", "success");
   };
 
   const handleDelete = async (id) => {
-    try {
-      await deleteItem(id);
-      showToast("Removed from list", "info");
-    } catch (err) {
-      showToast(err.response?.data?.message || "Delete failed", "error");
-      throw err;
+    await deleteItem(id);
+    showToast("Removed from your library", "info");
+  };
+
+  // ── Library body ───────────────────────────────────────────
+  const renderLibrary = () => {
+    if (loading) return <Skeleton />;
+    if (error) {
+      return (
+        <Empty title="Your library didn't load" body={error} action="Try again" onAction={fetchList} />
+      );
     }
-  };
-
-  const accentColor = STATUS_COLORS[activeTab];
-
-  // Filter items by active tab and NSFW preference
-  const filtered = items.filter((item) => {
-    if (item.status !== activeTab) return false;
-    if (!showNSFW && item.isNSFW) return false;
-    return true;
-  });
-
-  const toggleNSFW = () => {
-    setShowNSFW((prev) => {
-      const newVal = !prev;
-      localStorage.setItem("hideNSFW", String(!newVal));
-      return newVal;
-    });
-  };
-
-  if (loading) {
+    if (items.length === 0 && !search) {
+      return (
+        <Empty
+          title="Your library is empty"
+          body="Find a manga, manhwa or manhua you're reading and add it here."
+          action="Add your first title"
+          onAction={() => setAddQuery("")}
+        />
+      );
+    }
+    if (shown.length === 0 && !search) {
+      return filter === "All" ? (
+        <Empty title="Everything here is hidden" body="All your titles are 18+. Change this in your profile." />
+      ) : (
+        <Empty
+          title={`Nothing in ${STATUS_LABELS[filter]}`}
+          body="Titles appear here when you give them this status."
+        />
+      );
+    }
     return (
-      <div style={{
-        minHeight: "calc(100vh - 64px)",
-        background: "#07070f",
-        display: "flex", alignItems: "center", justifyContent: "center",
-      }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{
-            width: 48, height: 48, border: "3px solid #1e1e35",
-            borderTop: "3px solid #FF6B35", borderRadius: "50%",
-            animation: "spin 1s linear infinite", margin: "0 auto 16px",
-          }} />
-          <p style={{ color: "#555", fontSize: 14 }}>Loading your list...</p>
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-        </div>
-      </div>
+      <>
+        {shown.length > 0 && (
+          <ul className={GRID}>
+            {shown.map((item) => (
+              <MangaCard
+                key={item._id}
+                item={item}
+                busy={busyIds.includes(item._id)}
+                showStatus={filter === "All"}
+                onAdvance={handleAdvance}
+                onEdit={setEditItem}
+              />
+            ))}
+          </ul>
+        )}
+        {search && (
+          <Empty
+            title={shown.length ? "Looking for something else?" : `No match for “${query.trim()}”`}
+            body={
+              shown.length === 0 && filter !== "All"
+                ? `You're only searching ${STATUS_LABELS[filter]}. Switch to All, or look on MangaDex.`
+                : "Search MangaDex to add a new title."
+            }
+            action={`Find “${query.trim()}” on MangaDex`}
+            onAction={() => setAddQuery(query.trim())}
+          />
+        )}
+      </>
     );
-  }
+  };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-[#07070f] text-white font-['Segoe_UI',_system-ui,_sans-serif]">
-      <main className="max-w-[960px] mx-auto px-4 md:px-6 py-6 md:py-8">
+    <>
+      <main className="max-w-[1248px] mx-auto px-4 md:px-6 pt-6 md:pt-8 pb-28 md:pb-16">
+        {/* ── Continue reading ───────────────────────────── */}
+        {!loading && !search && reading.length > 0 && (
+          <section aria-labelledby="continue-heading" className="mb-12">
+            <h2 id="continue-heading" className="font-heading text-2xl md:text-3xl font-bold mb-4">
+              Continue reading
+            </h2>
+            <ul className="relative no-scrollbar -mx-4 md:-mx-6 px-4 md:px-6 py-1 scroll-px-4 md:scroll-px-6 flex gap-4 md:gap-6 overflow-x-auto snap-x">
+              {reading.slice(0, SHELF_SIZE).map((item) => (
+                <ContinueCard
+                  key={item._id}
+                  item={item}
+                  busy={busyIds.includes(item._id)}
+                  onAdvance={handleAdvance}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
 
-        {/* Page Header */}
-        <div className="mb-6 md:mb-8 text-center md:text-left">
-          <h1 className="font-['Bebas_Neue',_Impact,_sans-serif] text-4xl md:text-5xl tracking-widest leading-none bg-clip-text text-transparent bg-gradient-to-r from-[#FF6B35] via-[#ff9a6c] to-white inline-block">
-            MY LIST
-          </h1>
-          <p className="text-[#666] text-sm mt-1">Track your reading journey</p>
-        </div>
-
-        {/* Stats Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
-          {[
-            { label: "Total Titles", value: stats.total, color: "#FF6B35" },
-            { label: "Chapters Read", value: stats.chaptersRead.toLocaleString(), color: "#06D6A0" },
-            { label: "Completed", value: stats.completed, color: "#a855f7" },
-            { label: "Reading Now", value: stats.reading, color: "#FFD166" },
-          ].map(stat => (
-            <div 
-              key={stat.label} 
-              className="bg-[#0f0f1e] rounded-xl p-3 md:p-4 flex flex-col justify-center"
-              style={{ border: `1px solid ${stat.color}33` }}
-            >
-              <div 
-                className="font-['Bebas_Neue',_Impact,_sans-serif] text-2xl md:text-3xl leading-none"
-                style={{ color: stat.color }}
+        {/* ── Library ────────────────────────────────────── */}
+        <section aria-labelledby="library-heading">
+          <div className="flex items-center justify-between gap-4 mb-3">
+            <h1 id="library-heading" className="font-heading text-2xl font-bold">Library</h1>
+            <label className="flex items-center gap-2 text-sm text-text-muted">
+              <span className="hidden sm:inline">Sort by</span>
+              <select
+                aria-label="Sort library"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="h-11 px-3 rounded-lg bg-bg-card border border-border text-text-primary"
               >
-                {stat.value}
-              </div>
-              <div className="text-[10px] md:text-[11px] text-[#555] mt-1 tracking-wider uppercase font-bold">
-                {stat.label}
-              </div>
-            </div>
-          ))}
-        </div>
+                {Object.entries(SORTS).map(([value, { label }]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
 
-        {/* Controls Row */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-5">
-          {/* Tabs */}
-          <div className="flex gap-2 flex-wrap w-full md:w-auto">
-            {TABS.map(tab => (
+          <div className="no-scrollbar -mx-4 md:mx-0 px-4 md:px-0 mb-6 flex gap-1 overflow-x-auto border-b border-border">
+            {["All", ...STATUSES].map((status) => (
               <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-all tracking-wide flex-1 justify-center sm:flex-none"
-                style={{
-                  background: activeTab === tab ? STATUS_COLORS[tab] : "#0f0f1e",
-                  border: `1px solid ${activeTab === tab ? STATUS_COLORS[tab] : "#1e1e35"}`,
-                  color: activeTab === tab ? "#fff" : "#666",
-                }}
+                key={status}
+                onClick={() => setFilter(status)}
+                aria-pressed={filter === status}
+                className={`shrink-0 min-h-11 px-3 border-b-2 -outline-offset-2 text-[15px] font-medium transition-colors ${
+                  filter === status
+                    ? "border-text-primary text-text-primary"
+                    : "border-transparent text-text-muted hover:text-text-primary"
+                }`}
               >
-                {tab}
-                <span style={{
-                  background: activeTab === tab ? "rgba(255,255,255,0.25)" : "#1e1e35",
-                  borderRadius: 99, fontSize: 10, padding: "0px 6px", minWidth: 18, textAlign: "center"
-                }}>{statusCounts[tab] || 0}</span>
+                {STATUS_LABELS[status] || status}
+                <span className="ml-1.5 text-sm text-text-muted tabular-nums">{countFor(status)}</span>
               </button>
             ))}
           </div>
 
-          {/* Right controls */}
-          <div className="flex gap-2 items-center w-full md:w-auto justify-end">
-            <button
-              onClick={toggleNSFW}
-              style={{
-                background: showNSFW ? "#EF476F22" : "#1e1e35",
-                border: `1px solid ${showNSFW ? "#EF476F" : "#333"}`,
-                color: showNSFW ? "#EF476F" : "#555",
-                borderRadius: 99, padding: "6px 14px",
-                fontSize: 11, fontWeight: 700, cursor: "pointer",
-                letterSpacing: 0.5
-              }}
-            >{showNSFW ? "🔞 18+ ON" : "18+ OFF"}</button>
-          </div>
-        </div>
+          {renderLibrary()}
 
-        {/* Error State */}
-        {error && (
-          <div style={{
-            background: "#EF476F15", border: "1px solid #EF476F44",
-            borderRadius: 12, padding: "12px 16px", marginBottom: 16,
-            color: "#EF476F", fontSize: 13
-          }}>{error}</div>
-        )}
-
-        {/* List */}
-        <div className={filtered.length === 0 ? "block" : "grid grid-cols-1 lg:grid-cols-2 gap-3"}>
-          {filtered.length === 0 ? (
-            <div style={{
-              textAlign: "center", padding: "64px 0",
-              color: "#333", fontSize: 14
-            }}>
-              <div style={{ fontSize: 48, marginBottom: 12 }}>📚</div>
-              <div style={{
-                fontFamily: "'Bebas Neue', Impact, sans-serif",
-                fontSize: 24, color: "#444", letterSpacing: 2, marginBottom: 8
-              }}>
-                {items.length === 0 ? "YOUR LIST IS EMPTY" : `NO ${activeTab.toUpperCase()} TITLES`}
-              </div>
-              <p style={{ color: "#444", marginBottom: 20 }}>
-                {items.length === 0 ? "Start by searching and adding manga to your collection" : `You don't have any titles marked as "${activeTab}"`}
-              </p>
-              {items.length === 0 && (
-                <button
-                  onClick={() => setSearchOpen(true)}
-                  style={{
-                    background: "#FF6B35", border: "none", borderRadius: 99,
-                    color: "#fff", fontSize: 13, fontWeight: 700,
-                    padding: "10px 24px", cursor: "pointer",
-                    letterSpacing: 0.5
-                  }}
-                >+ Add Your First Title</button>
-              )}
-            </div>
-          ) : (
-            filtered.map(item => (
-              <MangaCard
-                key={item._id}
-                item={item}
-                accentColor={accentColor}
-                onIncrement={handleIncrement}
-                onEdit={setEditItem}
-                onNavigate={(mangaId) => navigate(`/manga/${mangaId}`)}
-              />
-            ))
+          {!loading && hiddenCount > 0 && visible.length > 0 && (
+            <p className="mt-10 text-sm text-text-muted">
+              {hiddenCount} 18+ {hiddenCount === 1 ? "title is" : "titles are"} hidden. You can change this in your profile.
+            </p>
           )}
-        </div>
-
-        {/* Add Button */}
-        <div style={{ position: "fixed", bottom: 32, right: 32, zIndex: 40 }}>
-          <button
-            onClick={() => setSearchOpen(true)}
-            style={{
-              width: 56, height: 56, borderRadius: "50%",
-              background: "linear-gradient(135deg, #FF6B35, #ff3864)",
-              border: "none", color: "#fff", fontSize: 28,
-              cursor: "pointer", boxShadow: "0 4px 24px #FF6B3566",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontWeight: 300, lineHeight: 1
-            }}
-          >+</button>
-        </div>
-
+        </section>
       </main>
 
-      {/* ── Modals ────────────────────────────────────── */}
-      <SearchModal
-        isOpen={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        onAdd={handleAdd}
-      />
+      {addQuery !== null && (
+        <SearchModal
+          isOpen
+          initialQuery={addQuery}
+          onClose={() => setAddQuery(null)}
+          onAdd={handleAdd}
+        />
+      )}
 
       <EditModal
         isOpen={!!editItem}
@@ -411,6 +279,6 @@ export default function MyList() {
         onUpdate={handleUpdate}
         onDelete={handleDelete}
       />
-    </div>
+    </>
   );
 }

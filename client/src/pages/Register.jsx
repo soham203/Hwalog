@@ -51,14 +51,14 @@ const Register = () => {
       <div className="w-full max-w-md animate-slide-up">
         {/* ── Header ─────────────────────────────────── */}
         <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent to-orange-600 flex items-center justify-center text-white text-3xl font-bold mx-auto mb-4 shadow-xl shadow-accent/30">
+          <div className="w-16 h-16 rounded-2xl bg-accent flex items-center justify-center text-on-accent font-heading text-3xl font-bold mx-auto mb-4">
             M
           </div>
           <h1
-            className="text-4xl text-white tracking-wider mb-2"
+            className="text-4xl font-bold text-white mb-2"
             style={{ fontFamily: "var(--font-heading)" }}
           >
-            JOIN THE CLUB
+            Create your account
           </h1>
           <p className="text-text-secondary">
             Create an account and start tracking
@@ -155,7 +155,7 @@ const Register = () => {
               id="register-submit"
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-accent hover:bg-accent-hover text-white font-semibold text-lg transition-all duration-200 shadow-lg shadow-accent/20 hover:shadow-accent/40 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold text-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">

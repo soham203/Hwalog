@@ -7,6 +7,7 @@
 // ============================================================
 
 import { useState, useEffect } from "react";
+import { coverThumb } from "../lib/library";
 
 const STATUS_OPTIONS = ["Reading", "Completed", "On Hold", "Dropped", "Plan to Read"];
 const STATUS_COLORS = {
@@ -96,10 +97,10 @@ const EditModal = ({ isOpen, item, onClose, onUpdate, onDelete }) => {
         {/* Header */}
         <div className="p-6 border-b border-border flex items-center justify-between">
           <h2
-            className="text-2xl text-white tracking-wider"
+            className="text-2xl font-bold text-white"
             style={{ fontFamily: "var(--font-heading)" }}
           >
-            EDIT ENTRY
+            Edit title
           </h2>
           <button
             onClick={onClose}
@@ -114,7 +115,7 @@ const EditModal = ({ isOpen, item, onClose, onUpdate, onDelete }) => {
           {/* Manga preview */}
           <div className="flex gap-4 mb-6">
             <img
-              src={item.coverUrl}
+              src={coverThumb(item.coverUrl, 256)}
               alt={item.title}
               className="w-16 h-22 rounded-lg object-cover"
               onError={(e) => {
@@ -162,7 +163,7 @@ const EditModal = ({ isOpen, item, onClose, onUpdate, onDelete }) => {
                           : "var(--color-border)",
                       backgroundColor:
                         form.status === status
-                          ? `${STATUS_COLORS[status]}15`
+                          ? `color-mix(in srgb, ${STATUS_COLORS[status]} 12%, transparent)`
                           : "var(--color-bg-input)",
                       color:
                         form.status === status
@@ -266,7 +267,7 @@ const EditModal = ({ isOpen, item, onClose, onUpdate, onDelete }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="px-6 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-semibold transition-all shadow-lg shadow-accent/20 disabled:opacity-50 text-sm"
+                className="px-6 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold transition-all disabled:opacity-50 text-sm"
               >
                 {loading ? "Saving..." : "Save"}
               </button>

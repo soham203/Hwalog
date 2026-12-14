@@ -1,0 +1,76 @@
+// Profile: reading stats, the 18+ display setting, and log out.
+
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useUi } from "../context/uiContext";
+import useMangaList from "../hooks/useMangaList";
+import StatsStrip from "../components/StatsStrip";
+
+const ADULT_OPTIONS = [
+  { value: "show", label: "Show", hint: "Covers appear normally" },
+  { value: "blur", label: "Blur covers", hint: "Titles stay listed, covers are blurred" },
+  { value: "hide", label: "Hide", hint: "18+ titles are left out of your library" },
+];
+
+export default function Profile() {
+  const { user, logout } = useAuth();
+  const { adult, setAdult, setQuery } = useUi();
+  const { stats, loading, error, fetchList } = useMangaList();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    setQuery("");
+    await logout();
+    navigate("/login");
+  };
+
+  return (
+    <main className="max-w-2xl mx-auto px-4 md:px-6 pt-8 pb-28 md:pb-16 space-y-10">
+      <header>
+        <h1 className="font-heading text-3xl font-bold break-words">{user?.username}</h1>
+        <p className="mt-1 text-text-muted break-words">{user?.email}</p>
+      </header>
+
+      <section aria-label="Reading stats" className="min-h-16">
+        {error ? (
+          <p className="text-error">
+            {error}{" "}
+            <button onClick={fetchList} className="underline font-semibold">Try again</button>
+          </p>
+        ) : (
+          !loading && <StatsStrip stats={stats} />
+        )}
+      </section>
+
+      <fieldset>
+        <legend className="font-heading text-xl font-bold mb-3">18+ titles</legend>
+        <div className="rounded-xl bg-bg-card border border-border divide-y divide-border">
+          {ADULT_OPTIONS.map((option) => (
+            <label key={option.value} className="flex items-center gap-4 px-4 py-3.5 cursor-pointer">
+              <input
+                type="radio"
+                name="adult"
+                value={option.value}
+                checked={adult === option.value}
+                onChange={() => setAdult(option.value)}
+                className="size-5 accent-accent"
+              />
+              <span>
+                <span className="block font-semibold">{option.label}</span>
+                <span className="block text-sm text-text-muted">{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-text-muted">Saved on this device only.</p>
+      </fieldset>
+
+      <button
+        onClick={handleLogout}
+        className="min-h-11 px-5 rounded-lg border border-border hover:border-border-hover hover:bg-bg-card font-semibold"
+      >
+        Log out
+      </button>
+    </main>
+  );
+}

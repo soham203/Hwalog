@@ -185,3 +185,37 @@ exports.getManga = async (req, res) => {
     res.status(500).json({ message: "Failed to fetch manga from MangaDex." });
   }
 };
+
+// ── COVER IMAGE PROXY ───────────────────────────────────────
+// MangaDex doesn't let other sites embed its covers directly, so the browser
+// asks us and we pass the image through. Only MangaDex cover paths are allowed.
+const COVER_ID = /^[0-9a-f-]{36}$/i;
+const COVER_FILE = /^[0-9a-z-]+\.(jpe?g|png|gif|webp)$/i;
+
+exports.getCover = async (req, res) => {
+  const { mangaId, fileName } = req.params;
+  const size = req.query.size === "256" ? "256" : "512";
+
+  if (!COVER_ID.test(mangaId) || !COVER_FILE.test(fileName)) {
+    return res.status(400).json({ message: "Invalid cover path." });
+  }
+
+  try {
+    const image = await axios.get(
+      `https://uploads.mangadex.org/covers/${mangaId}/${fileName}.${size}.jpg`,
+      { responseType: "arraybuffer", timeout: 15000, maxRedirects: 0 }
+    );
+    const type = String(image.headers["content-type"] || "");
+    if (!type.startsWith("image/")) {
+      return res.status(502).json({ message: "Cover unavailable." });
+    }
+    // Cover files never change under the same name, so browsers can keep them
+    res.set("Content-Type", type);
+    res.set("Cache-Control", "public, max-age=2592000, immutable");
+    res.send(image.data);
+  } catch (error) {
+    const notFound = error.response?.status === 404;
+    if (!notFound) console.error("Cover fetch error:", error.message);
+    res.status(notFound ? 404 : 502).json({ message: "Cover unavailable." });
+  }
+};

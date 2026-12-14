@@ -6,15 +6,17 @@
 // Clicking a result opens the "Add to List" form.
 // ============================================================
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { coverThumb } from "../lib/library";
 import api from "../api/axios";
 
 const STATUS_OPTIONS = ["Reading", "Completed", "On Hold", "Dropped", "Plan to Read"];
 
-const SearchModal = ({ isOpen, onClose, onAdd }) => {
-  const [query, setQuery] = useState("");
+const SearchModal = ({ isOpen, initialQuery = "", onClose, onAdd }) => {
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(initialQuery));
+  const [searched, setSearched] = useState("");
   const [error, setError] = useState("");
 
   // Add form state
@@ -27,6 +29,28 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
   });
   const [addLoading, setAddLoading] = useState(false);
   const [addError, setAddError] = useState("");
+
+  // Opened from the library search: run that search straight away
+  useEffect(() => {
+    if (!initialQuery) return;
+    let cancelled = false;
+    api
+      .get("/manga/search", { params: { title: initialQuery } })
+      .then(({ data }) => {
+        if (cancelled) return;
+        setResults(data.results || []);
+        setSearched(initialQuery);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || "Search failed");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialQuery]);
 
   const handleSearch = async (e) => {
     e?.preventDefault();
@@ -41,6 +65,7 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
         params: { title: query },
       });
       setResults(data.results || []);
+      setSearched(query);
     } catch (err) {
       setError(err.response?.data?.message || "Search failed");
     } finally {
@@ -114,10 +139,10 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
         {/* Header */}
         <div className="p-6 border-b border-border flex items-center justify-between shrink-0">
           <h2
-            className="text-2xl text-white tracking-wider"
+            className="text-2xl font-bold text-white"
             style={{ fontFamily: "var(--font-heading)" }}
           >
-            {selectedManga ? "ADD TO LIST" : "SEARCH MANGA"}
+            {selectedManga ? "Add to library" : "Find a title"}
           </h2>
           <button
             onClick={handleClose}
@@ -135,7 +160,7 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
               {/* Selected manga preview */}
               <div className="flex gap-4">
                 <img
-                  src={selectedManga.coverUrl}
+                  src={coverThumb(selectedManga.coverUrl, 256)}
                   alt={selectedManga.title}
                   className="w-20 h-28 rounded-lg object-cover"
                   onError={(e) => {
@@ -275,9 +300,9 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
                   <button
                     type="submit"
                     disabled={addLoading}
-                    className="flex-1 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white font-semibold transition-all shadow-lg shadow-accent/20 disabled:opacity-50"
+                    className="flex-1 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold transition-all disabled:opacity-50"
                   >
-                    {addLoading ? "Adding..." : "Add to List"}
+                    {addLoading ? "Adding..." : "Add to library"}
                   </button>
                 </div>
               </form>
@@ -298,7 +323,7 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
                 <button
                   type="submit"
                   disabled={loading || !query.trim()}
-                  className="px-6 py-3 rounded-xl bg-accent hover:bg-accent-hover text-white font-semibold transition-all shadow-lg shadow-accent/20 disabled:opacity-50"
+                  className="px-6 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold transition-all disabled:opacity-50"
                 >
                   {loading ? "..." : "Search"}
                 </button>
@@ -327,7 +352,7 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
                     >
                       <div className="aspect-[3/4] overflow-hidden">
                         <img
-                          src={manga.coverUrl}
+                          src={coverThumb(manga.coverUrl, 256)}
                           alt={manga.title}
                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                           loading="lazy"
@@ -355,15 +380,13 @@ const SearchModal = ({ isOpen, onClose, onAdd }) => {
                     </button>
                   ))}
                 </div>
-              ) : query && !loading ? (
+              ) : searched && !error ? (
                 <div className="text-center py-12 text-text-muted">
-                  <p className="text-4xl mb-3">🔍</p>
-                  <p>No results found for &quot;{query}&quot;</p>
+                  <p>No results found for “{searched}”</p>
                 </div>
               ) : (
                 <div className="text-center py-12 text-text-muted">
-                  <p className="text-4xl mb-3">📚</p>
-                  <p>Search for manga to add to your list</p>
+                  <p>Search MangaDex for a title to add</p>
                 </div>
               )}
             </>

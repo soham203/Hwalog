@@ -38,8 +38,6 @@ export const AuthProvider = ({ children }) => {
           const { data } = await api.post("/auth/refresh");
           localStorage.setItem("accessToken", data.accessToken);
 
-          // Decode the user info from the token payload
-          const payload = JSON.parse(atob(data.accessToken.split(".")[1]));
           // Fetch user info isn't needed since we have it from login
           // We'll store basic info in localStorage too
           const storedUser = localStorage.getItem("user");

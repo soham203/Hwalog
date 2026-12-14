@@ -1,89 +1,126 @@
 // ============================================================
-// Navbar — matches the user's original MyList nav design
+// Header (all sizes) and bottom bar (phones)
 // ============================================================
 
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useUi } from "../context/uiContext";
+import { CloseIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
 
-const Navbar = () => {
-  const { user, isAuthenticated, logout } = useAuth();
+const Logo = ({ compact }) => (
+  <>
+    <span className="size-9 shrink-0 rounded-lg bg-accent text-on-accent grid place-items-center font-heading font-bold text-lg">
+      M
+    </span>
+    <span className={`font-heading font-bold text-lg ${compact ? "hidden md:inline" : ""}`}>
+      MangaTrack
+    </span>
+  </>
+);
+
+const SearchBox = () => {
+  const { query, setQuery } = useUi();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate("/login");
-  };
-
-  const navLinks = isAuthenticated
-    ? [
-        { name: "My List", path: "/" },
-      ]
-    : [];
 
   return (
-    <nav className="flex items-center justify-between px-4 md:px-8 h-16 bg-[#0a0a18] border-b border-[#1a1a30] sticky top-0 z-50">
-      {/* Logo */}
-      <Link to="/" className="flex items-center gap-2 no-underline">
-        <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#FF6B35] to-[#ff3864] flex items-center justify-center font-['Bebas_Neue'] text-xl text-white tracking-widest">
-          M
-        </div>
-        <span className="hidden sm:inline font-['Bebas_Neue'] text-[22px] tracking-[2px] text-white">
-          MANGATRACK
-        </span>
-        <span className="text-[10px] bg-[#FF6B35] text-white px-1.5 py-px rounded-full font-extrabold tracking-widest uppercase ml-1">
-          18+
-        </span>
-      </Link>
-
-      {/* Nav Links */}
-      <div className="flex gap-4 md:gap-6 text-[13px] text-[#888]">
-        {isAuthenticated ? (
-          navLinks.map(link => (
-            <Link
-              key={link.name}
-              to={link.path}
-              style={{
-                color: location.pathname === link.path ? "#FF6B35" : "#888",
-                fontWeight: location.pathname === link.path ? 700 : 400,
-                borderBottom: location.pathname === link.path ? "2px solid #FF6B35" : "none",
-                paddingBottom: 2,
-              }}
-              className="cursor-pointer no-underline"
-            >{link.name}</Link>
-          ))
-        ) : (
-          <>
-            <Link
-              to="/login"
-              style={{
-                color: location.pathname === "/login" ? "#FF6B35" : "#888",
-                fontWeight: location.pathname === "/login" ? 700 : 400,
-              }}
-              className="cursor-pointer no-underline"
-            >Login</Link>
-            <Link
-              to="/register"
-              className="cursor-pointer no-underline bg-[#FF6B35] text-[#07070f] font-bold px-4 py-1 rounded-full text-xs tracking-wide"
-            >Register</Link>
-          </>
-        )}
-      </div>
-
-      {/* User Avatar / Auth */}
-      {isAuthenticated && (
-        <div className="flex items-center gap-3">
-          <span className="hidden sm:inline text-xs text-[#888]">{user?.username}</span>
-          <div
-            onClick={handleLogout}
-            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#a855f7] to-[#FF6B35] flex items-center justify-center text-sm font-bold cursor-pointer text-white"
-            title="Click to logout"
-          >{user?.username?.charAt(0).toUpperCase() || "U"}</div>
-        </div>
+    <form
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pathname !== "/") navigate("/");
+      }}
+      className="relative flex-1 max-w-xl"
+    >
+      <SearchIcon className="size-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+      <input
+        id="library-search"
+        type="text"
+        enterKeyHint="search"
+        aria-label="Search your library"
+        placeholder="Search your library"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        className="w-full h-11 pl-10 pr-11 rounded-lg bg-bg-input border border-border text-base placeholder-text-muted hover:border-border-hover focus:border-accent focus:outline-none"
+      />
+      {query && (
+        <button
+          type="button"
+          onClick={() => setQuery("")}
+          aria-label="Clear search"
+          className="absolute right-0 top-0 size-11 grid place-items-center text-text-muted hover:text-text-primary"
+        >
+          <CloseIcon className="size-4" />
+        </button>
       )}
+    </form>
+  );
+};
 
-      {!isAuthenticated && <div className="w-9" />}
-    </nav>
+const Navbar = () => {
+  const { user, isAuthenticated } = useAuth();
+  const { setQuery, setAddQuery } = useUi();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  if (!isAuthenticated) {
+    return (
+      <header className="h-16 px-4 md:px-8 flex items-center">
+        <Link to="/login" className="flex items-center gap-2.5"><Logo /></Link>
+      </header>
+    );
+  }
+
+  const openAdd = () => {
+    setAddQuery("");
+    if (pathname !== "/") navigate("/");
+  };
+
+  const tab = ({ isActive }) =>
+    `flex flex-col items-center justify-center gap-1 text-xs font-medium ${
+      isActive ? "text-text-primary" : "text-text-muted"
+    }`;
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 bg-bg-primary border-b border-border">
+        <div className="max-w-[1248px] mx-auto h-16 px-4 md:px-6 flex items-center gap-3 md:gap-8">
+          <Link to="/" onClick={() => setQuery("")} aria-label="MangaTrack home" className="flex items-center gap-2.5">
+            <Logo compact />
+          </Link>
+          <SearchBox />
+          <div className="hidden md:flex items-center gap-4 ml-auto">
+            <button
+              onClick={openAdd}
+              className="h-11 px-4 flex items-center gap-2 rounded-lg bg-accent hover:bg-accent-hover text-on-accent font-semibold transition-colors"
+            >
+              <PlusIcon className="size-4.5" /> Add title
+            </button>
+            <Link
+              to="/profile"
+              aria-label="Your profile and settings"
+              title={user?.username}
+              className="size-11 rounded-full bg-bg-elevated hover:bg-border grid place-items-center font-semibold"
+            >
+              {user?.username?.charAt(0).toUpperCase() || "U"}
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <nav
+        aria-label="Main"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-bg-card border-t border-border pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-3 h-16">
+          <NavLink to="/" end className={tab}><HomeIcon />Library</NavLink>
+          <button onClick={openAdd} className="flex flex-col items-center justify-center gap-1 text-xs font-medium text-accent">
+            <PlusIcon />Add title
+          </button>
+          <NavLink to="/profile" className={tab}><UserIcon />Profile</NavLink>
+        </div>
+      </nav>
+    </>
   );
 };
 
