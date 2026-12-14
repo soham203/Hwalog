@@ -22,10 +22,13 @@ const SearchBox = () => {
   const ui = useUi();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const onMoments = pathname === "/moments";
+  const onSeriesMoments = pathname.startsWith("/moments/");
+  const onMoments = pathname === "/moments" || onSeriesMoments;
   const query = onMoments ? ui.momentQuery : ui.query;
   const setQuery = onMoments ? ui.setMomentQuery : ui.setQuery;
-  const label = onMoments ? "Search your moments" : "Search your library";
+  const label = onSeriesMoments
+    ? "Search these moments"
+    : onMoments ? "Search your moments" : "Search your library";
 
   return (
     <form

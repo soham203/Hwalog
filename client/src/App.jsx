@@ -11,6 +11,7 @@ import Navbar from "./components/Navbar";
 import MyList from "./pages/MyList";
 import MangaDetail from "./pages/MangaDetail";
 import Moments from "./pages/Moments";
+import SeriesMoments from "./pages/SeriesMoments";
 import Profile from "./pages/Profile";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -79,6 +80,14 @@ const AppContent = () => {
           element={
             <ProtectedRoute>
               <Moments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/moments/:id"
+          element={
+            <ProtectedRoute>
+              <SeriesMoments />
             </ProtectedRoute>
           }
         />

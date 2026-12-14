@@ -1,12 +1,13 @@
 // Detail page: what the series is, and where you are in it.
 
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
 import useMangaList from "../hooks/useMangaList";
 import useAdvance from "../hooks/useAdvance";
 import { useToast } from "../context/ToastContext";
 import { useMoments } from "../context/momentsContext";
+import { byChapter } from "../lib/moments";
 import { isKotatsuLink, readHref } from "../lib/readLink";
 import Cover from "../components/Cover";
 import EditModal from "../components/EditModal";
@@ -112,9 +113,12 @@ const Tracking = ({ item, loading, error, retry, onAdd, onAdvance, advancing, on
   );
 };
 
+// Enough for a glance; the Moments page has the full list
+const PREVIEW = 3;
+
 const SeriesMoments = ({ id, item }) => {
   const { moments, openEditor } = useMoments();
-  const own = moments.filter((m) => m.mangaId === id).sort((a, b) => a.chapter - b.chapter);
+  const own = moments.filter((m) => m.mangaId === id).sort(byChapter);
   if (!item && own.length === 0) return null;
   return (
     <section>
@@ -128,9 +132,16 @@ const SeriesMoments = ({ id, item }) => {
       </div>
       {own.length ? (
         <ul className="mt-1 divide-y divide-border">
-          {own.map((moment) => (
+          {own.slice(0, PREVIEW).map((moment) => (
             <MomentRow key={moment._id} moment={moment} onEdit={() => openEditor({ moment })} />
           ))}
+          {own.length > PREVIEW && (
+            <li>
+              <Link to={`/moments/${id}`} className="inline-flex items-center min-h-12 font-semibold text-accent hover:underline">
+                See all {own.length} moments
+              </Link>
+            </li>
+          )}
         </ul>
       ) : (
         <p className="mt-2 text-text-muted">Save a chapter you'll want to find again, with a note about why.</p>
