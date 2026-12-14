@@ -36,7 +36,7 @@ const Description = ({ text }) => {
   const long = text.length > 420;
   return (
     <section>
-      <h2 className="font-heading text-xl font-bold mb-2">About</h2>
+      <h2 className="font-heading text-xl font-semibold mb-2">About</h2>
       <p className={`whitespace-pre-line break-words leading-relaxed text-text-secondary max-w-prose ${long && !open ? "line-clamp-5" : ""}`}>
         {text}
       </p>
@@ -124,7 +124,7 @@ const SeriesMoments = ({ id, item }) => {
   return (
     <section>
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-heading text-xl font-bold">Moments</h2>
+        <h2 className="font-heading text-xl font-semibold">Moments</h2>
         {item && (
           <button onClick={() => openEditor({ item, chapter: item.chaptersRead || "" })} className={secondary}>
             Save a moment
@@ -219,7 +219,7 @@ const DetailContent = ({ id }) => {
         {back}
         {error ? (
           <div className="py-16 text-center">
-            <h1 className="font-heading text-xl font-bold">This title didn't load</h1>
+            <h1 className="font-heading text-xl font-semibold">This title didn't load</h1>
             <p className="mt-2 mb-6 text-text-secondary">{error}</p>
             <button onClick={() => setAttempt((n) => n + 1)} className={primary}>Try again</button>
           </div>
@@ -255,7 +255,7 @@ const DetailContent = ({ id }) => {
         </div>
 
         <header className="min-w-0 self-end md:self-start">
-          <h1 className="font-heading text-2xl md:text-4xl font-bold leading-tight break-words">{manga.title}</h1>
+          <h1 className="font-heading text-2xl md:text-4xl font-semibold leading-tight break-words">{manga.title}</h1>
           {fetched?.originalTitle && fetched.originalTitle !== manga.title && (
             <p className="mt-1 text-text-muted break-words">{fetched.originalTitle}</p>
           )}
@@ -288,7 +288,7 @@ const DetailContent = ({ id }) => {
 
           {tags.length > 0 && (
             <section>
-              <h2 className="font-heading text-xl font-bold mb-2">Tags</h2>
+              <h2 className="font-heading text-xl font-semibold mb-2">Tags</h2>
               <p className="text-text-secondary leading-relaxed max-w-prose">{tags.join(", ")}</p>
             </section>
           )}

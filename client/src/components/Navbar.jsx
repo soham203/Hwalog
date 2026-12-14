@@ -11,7 +11,7 @@ import { BookmarkIcon, CloseIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } fro
 const Logo = ({ compact }) => (
   <>
     <LogoMark />
-    <span className={`font-heading font-bold text-lg ${compact ? "hidden md:inline" : ""}`}>
+    <span className={`font-heading font-semibold text-lg ${compact ? "hidden md:inline" : ""}`}>
       HwaLog
     </span>
   </>

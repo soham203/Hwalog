@@ -11,7 +11,7 @@ const CoverImage = ({ src, title, blurred, size }) => {
   if (!src || failed) {
     return (
       <div className="size-full flex items-end p-3 bg-bg-elevated">
-        <span className="font-heading font-bold text-base leading-tight text-text-secondary line-clamp-5 break-words">
+        <span className="font-heading font-semibold text-base leading-tight text-text-secondary line-clamp-5 break-words">
           {title}
         </span>
       </div>

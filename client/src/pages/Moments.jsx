@@ -87,7 +87,7 @@ export default function Moments() {
                 <span className="w-10 shrink-0">
                   <Cover src={coverFor(group)} title="" isNSFW={group.isNSFW} size={256} badge={false} />
                 </span>
-                <span className="font-heading text-lg font-bold leading-snug group-hover:underline">{group.title}</span>
+                <span className="font-heading text-lg font-semibold leading-snug group-hover:underline">{group.title}</span>
               </Link>
               <ul className="divide-y divide-border">
                 {group.moments.map((moment) => (
@@ -117,7 +117,7 @@ export default function Moments() {
   return (
     <main className="max-w-[1248px] mx-auto px-4 md:px-6 pt-6 md:pt-8 pb-28 md:pb-16">
       <div className="flex items-center justify-between gap-4 mb-3">
-        <h1 className="font-heading text-2xl md:text-3xl font-bold">Moments</h1>
+        <h1 className="font-heading text-2xl md:text-3xl font-semibold">Moments</h1>
         {visible.length > 0 && items.length > 0 && (
           <button onClick={add} className="min-h-11 px-4 rounded-lg bg-bg-elevated hover:bg-border font-semibold">
             Save a moment

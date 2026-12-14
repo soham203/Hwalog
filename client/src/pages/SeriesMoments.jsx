@@ -61,7 +61,7 @@ const Content = ({ id }) => {
             <Cover src={coverOf(item ?? series)} title="" isNSFW={series.isNSFW} size={256} badge={false} />
           </Link>
           <div className="min-w-0 flex flex-col">
-            <h1 className="font-heading text-2xl md:text-3xl font-bold leading-tight break-words">{series.title}</h1>
+            <h1 className="font-heading text-2xl md:text-3xl font-semibold leading-tight break-words">{series.title}</h1>
             <p className="mt-1 text-text-muted tabular-nums">{momentCount(own.length)}</p>
             <div className="mt-auto pt-3 flex flex-wrap gap-2">
               {item && (

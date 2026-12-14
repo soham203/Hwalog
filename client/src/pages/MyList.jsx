@@ -30,7 +30,7 @@ const Skeleton = () => (
 
 const Empty = ({ title, body, action, onAction }) => (
   <div className="py-16 text-center max-w-sm mx-auto">
-    <h3 className="font-heading text-xl font-bold break-words">{title}</h3>
+    <h3 className="font-heading text-xl font-semibold break-words">{title}</h3>
     <p className="mt-2 text-text-secondary">{body}</p>
     {action && (
       <button
@@ -154,7 +154,7 @@ export default function MyList() {
         {/* ── Continue reading ───────────────────────────── */}
         {!loading && !search && reading.length > 0 && (
           <section aria-labelledby="continue-heading" className="mb-12">
-            <h2 id="continue-heading" className="font-heading text-2xl md:text-3xl font-bold mb-4">
+            <h2 id="continue-heading" className="font-heading text-2xl md:text-3xl font-semibold mb-4">
               Continue reading
             </h2>
             <ul className="relative no-scrollbar -mx-4 md:-mx-6 px-4 md:px-6 py-1 scroll-px-4 md:scroll-px-6 flex gap-4 md:gap-6 overflow-x-auto snap-x">
@@ -173,7 +173,7 @@ export default function MyList() {
         {/* ── Library ────────────────────────────────────── */}
         <section aria-labelledby="library-heading">
           <div className="flex items-center justify-between gap-4 mb-3">
-            <h1 id="library-heading" className="font-heading text-2xl font-bold">Library</h1>
+            <h1 id="library-heading" className="font-heading text-2xl font-semibold">Library</h1>
             <label className="flex items-center gap-2 text-sm text-text-muted">
               <span className="hidden sm:inline">Sort by</span>
               <select

@@ -54,7 +54,7 @@ const Register = () => {
         <div className="text-center mb-8">
           <LogoMark className="size-16 mx-auto mb-4" />
           <h1
-            className="text-4xl font-bold text-white mb-2"
+            className="text-4xl font-semibold text-white mb-2"
             style={{ fontFamily: "var(--font-heading)" }}
           >
             Create your account

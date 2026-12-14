@@ -38,7 +38,7 @@ const Dialog = ({ title, side = "center", onClose, children }) => {
       className={`fixed m-0 max-w-none p-0 bg-bg-card text-text-primary border-border backdrop:bg-black/60 open:flex flex-col overflow-hidden animate-slide-up ${SIDES[side]}`}
     >
       <div className="shrink-0 flex items-center justify-between pl-5 pr-2 h-14 border-b border-border">
-        <h2 className="font-heading text-xl font-bold">{title}</h2>
+        <h2 className="font-heading text-xl font-semibold">{title}</h2>
         <button
           type="button"
           onClick={onClose}

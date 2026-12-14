@@ -28,7 +28,7 @@ export default function Profile() {
   return (
     <main className="max-w-2xl mx-auto px-4 md:px-6 pt-8 pb-28 md:pb-16 space-y-10">
       <header>
-        <h1 className="font-heading text-3xl font-bold break-words">{user?.username}</h1>
+        <h1 className="font-heading text-3xl font-semibold break-words">{user?.username}</h1>
         <p className="mt-1 text-text-muted break-words">{user?.email}</p>
       </header>
 
@@ -44,7 +44,7 @@ export default function Profile() {
       </section>
 
       <fieldset>
-        <legend className="font-heading text-xl font-bold mb-3">18+ titles</legend>
+        <legend className="font-heading text-xl font-semibold mb-3">18+ titles</legend>
         <div className="rounded-xl bg-bg-card border border-border divide-y divide-border">
           {ADULT_OPTIONS.map((option) => (
             <label key={option.value} className="flex items-center gap-4 px-4 py-3.5 cursor-pointer">
