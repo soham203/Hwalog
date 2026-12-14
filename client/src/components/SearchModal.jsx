@@ -1,399 +1,209 @@
-// ============================================================
-// Search Modal Component
-// ============================================================
-// Opens when user clicks the "+" floating button.
-// Searches MangaDex API and shows results as a grid.
-// Clicking a result opens the "Add to List" form.
-// ============================================================
+// Add titles: results appear while typing, one tap adds, and the dialog stays
+// open so several titles can be added in a row.
 
-import { useState, useEffect } from "react";
-import { coverThumb } from "../lib/library";
+import { useEffect, useState } from "react";
 import api from "../api/axios";
+import Cover from "./Cover";
+import Dialog from "./Dialog";
+import { SearchIcon } from "./icons";
+import { STATUS_LABELS } from "../lib/library";
+import { useUi } from "../context/uiContext";
 
-const STATUS_OPTIONS = ["Reading", "Completed", "On Hold", "Dropped", "Plan to Read"];
+const MIN_LENGTH = 2;
+const TYPING_PAUSE = 400;
 
-const SearchModal = ({ isOpen, initialQuery = "", onClose, onAdd }) => {
-  const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(Boolean(initialQuery));
-  const [searched, setSearched] = useState("");
+const toItem = (manga, status) => ({
+  mangaId: manga.mangaId,
+  title: manga.title,
+  coverUrl: manga.coverUrl,
+  type: manga.type,
+  genres: manga.genres,
+  isNSFW: manga.isNSFW,
+  totalChapters: manga.totalChapters,
+  status,
+});
+
+const Result = ({ manga, saved, onAdd, onEdit }) => {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // Add form state
-  const [selectedManga, setSelectedManga] = useState(null);
-  const [addForm, setAddForm] = useState({
-    status: "Plan to Read",
-    chaptersRead: 0,
-    userRating: "",
-    notes: "",
-  });
-  const [addLoading, setAddLoading] = useState(false);
-  const [addError, setAddError] = useState("");
-
-  // Opened from the library search: run that search straight away
-  useEffect(() => {
-    if (!initialQuery) return;
-    let cancelled = false;
-    api
-      .get("/manga/search", { params: { title: initialQuery } })
-      .then(({ data }) => {
-        if (cancelled) return;
-        setResults(data.results || []);
-        setSearched(initialQuery);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.response?.data?.message || "Search failed");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialQuery]);
-
-  const handleSearch = async (e) => {
-    e?.preventDefault();
-    if (!query.trim()) return;
-
-    setLoading(true);
+  const add = async (status) => {
+    setBusy(true);
     setError("");
-    setSelectedManga(null);
-
     try {
-      const { data } = await api.get("/manga/search", {
-        params: { title: query },
-      });
-      setResults(data.results || []);
-      setSearched(query);
+      await onAdd(toItem(manga, status));
     } catch (err) {
-      setError(err.response?.data?.message || "Search failed");
+      setError(err.response?.data?.message || "That wasn't added. Try again.");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
-  const handleSelectManga = (manga) => {
-    setSelectedManga(manga);
-    setAddForm({
-      status: "Plan to Read",
-      chaptersRead: 0,
-      userRating: "",
-      notes: "",
-    });
-    setAddError("");
-  };
-
-  const handleAddToList = async (e) => {
-    e.preventDefault();
-    setAddLoading(true);
-    setAddError("");
-
-    try {
-      const itemData = {
-        mangaId: selectedManga.mangaId,
-        title: selectedManga.title,
-        coverUrl: selectedManga.coverUrl,
-        type: selectedManga.type,
-        genres: selectedManga.genres,
-        isNSFW: selectedManga.isNSFW,
-        status: addForm.status,
-        chaptersRead: parseInt(addForm.chaptersRead) || 0,
-        userRating: addForm.userRating ? parseInt(addForm.userRating) : null,
-        notes: addForm.notes,
-      };
-
-      await onAdd(itemData);
-      setSelectedManga(null);
-      setQuery("");
-      setResults([]);
-      onClose();
-    } catch (err) {
-      setAddError(err.response?.data?.message || "Failed to add");
-    } finally {
-      setAddLoading(false);
-    }
-  };
-
-  const handleClose = () => {
-    setQuery("");
-    setResults([]);
-    setSelectedManga(null);
-    setError("");
-    setAddError("");
-    onClose();
-  };
-
-  if (!isOpen) return null;
+  const meta = [
+    manga.type,
+    manga.year,
+    manga.totalChapters ? `${manga.totalChapters} chapters` : manga.status,
+    manga.isNSFW && "18+",
+  ].filter(Boolean);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={handleClose}
-      />
-
-      {/* Modal */}
-      <div className="relative w-full max-w-3xl max-h-[85vh] bg-bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-slide-up flex flex-col">
-        {/* Header */}
-        <div className="p-6 border-b border-border flex items-center justify-between shrink-0">
-          <h2
-            className="text-2xl font-bold text-white"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            {selectedManga ? "Add to library" : "Find a title"}
-          </h2>
-          <button
-            onClick={handleClose}
-            className="w-8 h-8 rounded-lg bg-bg-elevated hover:bg-border flex items-center justify-center text-text-muted hover:text-white transition-all"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="overflow-y-auto flex-1 p-6">
-          {selectedManga ? (
-            /* ── Add to List Form ─────────────────────── */
-            <div className="space-y-6">
-              {/* Selected manga preview */}
-              <div className="flex gap-4">
-                <img
-                  src={coverThumb(selectedManga.coverUrl, 256)}
-                  alt={selectedManga.title}
-                  className="w-20 h-28 rounded-lg object-cover"
-                  onError={(e) => {
-                    e.target.src = `https://placehold.co/80x112/0f0f1e/6b6b80?text=Cover`;
-                  }}
-                />
-                <div>
-                  <h3 className="text-white font-semibold text-lg">
-                    {selectedManga.title}
-                  </h3>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="px-2 py-0.5 text-xs rounded bg-bg-elevated text-text-secondary">
-                      {selectedManga.type}
-                    </span>
-                    {selectedManga.isNSFW && (
-                      <span className="px-2 py-0.5 text-xs rounded bg-nsfw/20 text-nsfw font-semibold">
-                        18+
-                      </span>
-                    )}
-                    <span className="text-xs text-text-muted capitalize">
-                      {selectedManga.contentRating}
-                    </span>
-                  </div>
-                  {selectedManga.genres?.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {selectedManga.genres.slice(0, 5).map((g) => (
-                        <span
-                          key={g}
-                          className="px-1.5 py-0.5 text-[10px] rounded bg-bg-primary text-text-muted"
-                        >
-                          {g}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {addError && (
-                <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-                  {addError}
-                </div>
-              )}
-
-              <form onSubmit={handleAddToList} className="space-y-4">
-                {/* Status */}
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-2">
-                    Status
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {STATUS_OPTIONS.map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() =>
-                          setAddForm((f) => ({ ...f, status }))
-                        }
-                        className={`px-3 py-2 rounded-lg text-sm font-medium border transition-all duration-200 ${
-                          addForm.status === status
-                            ? "border-accent bg-accent/10 text-accent"
-                            : "border-border bg-bg-input text-text-secondary hover:border-border-hover"
-                        }`}
-                      >
-                        {status}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Chapters & Rating */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-2">
-                      Chapters Read
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={addForm.chaptersRead}
-                      onChange={(e) =>
-                        setAddForm((f) => ({
-                          ...f,
-                          chaptersRead: e.target.value,
-                        }))
-                      }
-                      className="w-full px-4 py-2.5 rounded-xl bg-bg-input border border-border text-white focus:outline-none focus:border-accent transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-2">
-                      Rating (1-10)
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="10"
-                      value={addForm.userRating}
-                      onChange={(e) =>
-                        setAddForm((f) => ({
-                          ...f,
-                          userRating: e.target.value,
-                        }))
-                      }
-                      placeholder="Optional"
-                      className="w-full px-4 py-2.5 rounded-xl bg-bg-input border border-border text-white placeholder-text-muted focus:outline-none focus:border-accent transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Notes */}
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-2">
-                    Notes
-                  </label>
-                  <textarea
-                    value={addForm.notes}
-                    onChange={(e) =>
-                      setAddForm((f) => ({ ...f, notes: e.target.value }))
-                    }
-                    placeholder="Optional notes..."
-                    rows={3}
-                    maxLength={500}
-                    className="w-full px-4 py-2.5 rounded-xl bg-bg-input border border-border text-white placeholder-text-muted focus:outline-none focus:border-accent transition-all resize-none"
-                  />
-                </div>
-
-                {/* Actions */}
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedManga(null)}
-                    className="flex-1 py-2.5 rounded-xl border border-border text-text-secondary hover:border-border-hover hover:text-white transition-all"
-                  >
-                    ← Back
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={addLoading}
-                    className="flex-1 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold transition-all disabled:opacity-50"
-                  >
-                    {addLoading ? "Adding..." : "Add to library"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          ) : (
-            /* ── Search View ──────────────────────────── */
+    <li className="flex gap-4 py-4">
+      <div className="w-18 shrink-0">
+        <Cover src={manga.coverUrl} title="" isNSFW={manga.isNSFW} size={256} badge={false} />
+      </div>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <h3 className="font-semibold leading-snug line-clamp-2">{manga.title}</h3>
+        <p className="mt-0.5 text-sm text-text-muted first-letter:uppercase">{meta.join(" · ")}</p>
+        <div className="mt-auto pt-2 flex flex-wrap items-center gap-2">
+          {saved ? (
             <>
-              <form onSubmit={handleSearch} className="flex gap-3 mb-6">
-                <input
-                  id="search-input"
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search for manga, manhwa, or manhua..."
-                  autoFocus
-                  className="flex-1 px-4 py-3 rounded-xl bg-bg-input border border-border text-white placeholder-text-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-                />
-                <button
-                  type="submit"
-                  disabled={loading || !query.trim()}
-                  className="px-6 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold transition-all disabled:opacity-50"
-                >
-                  {loading ? "..." : "Search"}
-                </button>
-              </form>
-
-              {error && (
-                <div className="p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm mb-4">
-                  {error}
-                </div>
-              )}
-
-              {loading ? (
-                <div className="flex items-center justify-center py-12">
-                  <svg className="animate-spin h-8 w-8 text-accent" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                </div>
-              ) : results.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  {results.map((manga) => (
-                    <button
-                      key={manga.mangaId}
-                      onClick={() => handleSelectManga(manga)}
-                      className="text-left group relative bg-bg-elevated border border-border rounded-xl overflow-hidden hover:border-accent/50 transition-all duration-200 hover:-translate-y-0.5"
-                    >
-                      <div className="aspect-[3/4] overflow-hidden">
-                        <img
-                          src={coverThumb(manga.coverUrl, 256)}
-                          alt={manga.title}
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                          loading="lazy"
-                          onError={(e) => {
-                            e.target.src = `https://placehold.co/200x267/0f0f1e/6b6b80?text=${encodeURIComponent(manga.title?.substring(0, 8) || "?")}`;
-                          }}
-                        />
-                        {manga.isNSFW && (
-                          <div className="absolute top-2 right-2 px-1.5 py-0.5 text-[9px] font-bold rounded bg-nsfw/90 text-white">
-                            18+
-                          </div>
-                        )}
-                        <div className="absolute top-2 left-2 px-1.5 py-0.5 text-[9px] font-medium rounded bg-white/10 backdrop-blur-sm text-white/80">
-                          {manga.type}
-                        </div>
-                      </div>
-                      <div className="p-2">
-                        <p className="text-xs font-medium text-white truncate">
-                          {manga.title}
-                        </p>
-                        <p className="text-[10px] text-text-muted capitalize mt-0.5">
-                          {manga.contentRating}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : searched && !error ? (
-                <div className="text-center py-12 text-text-muted">
-                  <p>No results found for “{searched}”</p>
-                </div>
-              ) : (
-                <div className="text-center py-12 text-text-muted">
-                  <p>Search MangaDex for a title to add</p>
-                </div>
-              )}
+              <span className="text-sm font-medium text-success">
+                ✓ In your library, {STATUS_LABELS[saved.status]?.toLowerCase()}
+              </span>
+              <button
+                onClick={() => onEdit(saved)}
+                className="min-h-11 px-3 rounded-lg text-sm font-semibold text-accent hover:bg-bg-elevated"
+              >
+                Set progress
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => add("Reading")}
+                disabled={busy}
+                aria-label={`Add ${manga.title} as reading`}
+                className="min-h-11 px-4 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-sm font-semibold disabled:opacity-60"
+              >
+                Reading
+              </button>
+              <button
+                onClick={() => add("Plan to Read")}
+                disabled={busy}
+                aria-label={`Add ${manga.title} as plan to read`}
+                className="min-h-11 px-4 rounded-lg bg-bg-elevated hover:bg-border text-sm font-semibold disabled:opacity-60"
+              >
+                Plan to read
+              </button>
             </>
           )}
         </div>
+        {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       </div>
-    </div>
+    </li>
+  );
+};
+
+const SearchModal = ({ initialQuery = "", items, onClose, onAdd, onEdit }) => {
+  const { adult } = useUi();
+  const [query, setQuery] = useState(initialQuery);
+  const [attempt, setAttempt] = useState(0);
+  // The last finished search: { term, attempt, results } or { term, attempt, error }
+  const [done, setDone] = useState(null);
+
+  const term = query.trim();
+  const longEnough = term.length >= MIN_LENGTH;
+
+  useEffect(() => {
+    if (!longEnough) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.get("/manga/search", {
+          params: { title: term },
+          signal: controller.signal,
+        });
+        setDone({ term, attempt, results: data.results || [] });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setDone({
+          term,
+          attempt,
+          error: err.response?.data?.message || "Couldn't reach MangaDex. Check your connection.",
+        });
+      }
+    }, TYPING_PAUSE);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [term, longEnough, attempt]);
+
+  const searching = longEnough && (done?.term !== term || done?.attempt !== attempt);
+  const all = (longEnough && done?.results) || [];
+  const results = adult === "hide" ? all.filter((m) => !m.isNSFW) : all;
+  const hidden = all.length - results.length;
+
+  const renderBody = () => {
+    if (!longEnough) {
+      return <p className="py-12 text-center text-text-muted">Type a title to search MangaDex.</p>;
+    }
+    if (!searching && done?.error) {
+      return (
+        <div className="py-12 text-center">
+          <p role="alert" className="text-text-secondary">{done.error}</p>
+          <button
+            onClick={() => setAttempt((n) => n + 1)}
+            className="mt-4 min-h-11 px-5 rounded-lg bg-bg-elevated hover:bg-border font-semibold"
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+    if (results.length === 0) {
+      return (
+        <p className="py-12 text-center text-text-muted break-words">
+          {searching ? "Searching…" : `Nothing found for “${term}”. Try another spelling.`}
+        </p>
+      );
+    }
+    return (
+      <ul className={`divide-y divide-border transition-opacity ${searching ? "opacity-50" : ""}`}>
+        {results.map((manga) => (
+          <Result
+            key={manga.mangaId}
+            manga={manga}
+            saved={items.find((i) => i.mangaId === manga.mangaId)}
+            onAdd={onAdd}
+            onEdit={onEdit}
+          />
+        ))}
+      </ul>
+    );
+  };
+
+  return (
+    <Dialog title="Add a title" onClose={onClose}>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.currentTarget.querySelector("input").blur(); // closes the phone keyboard
+        }}
+        className="relative shrink-0 p-4 md:px-5"
+      >
+        <SearchIcon className="size-4.5 absolute left-8 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+        <input
+          type="text"
+          data-autofocus
+          enterKeyHint="search"
+          aria-label="Search MangaDex"
+          placeholder="Search manga, manhwa or manhua"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="w-full h-12 pl-11 pr-4 rounded-lg bg-bg-primary border border-border text-base placeholder-text-muted hover:border-border-hover focus:border-accent focus:outline-none"
+        />
+      </form>
+      <div className="flex-1 md:h-[60dvh] md:flex-none min-h-0 overflow-y-auto px-4 md:px-5 pb-6">
+        {renderBody()}
+        {hidden > 0 && !searching && (
+          <p className="pt-4 text-sm text-text-muted">
+            {hidden} 18+ {hidden === 1 ? "result is" : "results are"} hidden by your profile setting.
+          </p>
+        )}
+      </div>
+    </Dialog>
   );
 };
 

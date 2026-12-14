@@ -5,7 +5,7 @@ import { useState } from "react";
 import { coverThumb } from "../lib/library";
 import { useUi } from "../context/uiContext";
 
-const CoverImage = ({ src, title, blurred }) => {
+const CoverImage = ({ src, title, blurred, size }) => {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
@@ -20,7 +20,7 @@ const CoverImage = ({ src, title, blurred }) => {
 
   return (
     <img
-      src={coverThumb(src)}
+      src={coverThumb(src, size)}
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
@@ -31,12 +31,12 @@ const CoverImage = ({ src, title, blurred }) => {
   );
 };
 
-const Cover = ({ src, title, isNSFW }) => {
+const Cover = ({ src, title, isNSFW, size = 512, badge = true }) => {
   const { adult } = useUi();
   return (
     <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-bg-elevated">
-      <CoverImage key={src} src={src} title={title} blurred={isNSFW && adult === "blur"} />
-      {isNSFW && (
+      <CoverImage key={src} src={src} title={title} blurred={isNSFW && adult === "blur"} size={size} />
+      {isNSFW && badge && (
         <span className="absolute top-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-xs font-semibold text-white">
           18+
         </span>

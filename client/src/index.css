@@ -42,6 +42,12 @@
 @layer base {
   html {
     color-scheme: dark;
+    scrollbar-gutter: stable;
+  }
+
+  /* Keep the page still while a dialog is open */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   body {

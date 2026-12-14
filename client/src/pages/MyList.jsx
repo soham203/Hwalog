@@ -4,9 +4,10 @@
 
 import { useState } from "react";
 import useMangaList from "../hooks/useMangaList";
+import useAdvance from "../hooks/useAdvance";
 import { useToast } from "../context/ToastContext";
 import { useUi } from "../context/uiContext";
-import { SORTS, STATUSES, STATUS_LABELS, isCaughtUp } from "../lib/library";
+import { SORTS, STATUSES, STATUS_LABELS } from "../lib/library";
 import ContinueCard from "../components/ContinueCard";
 import MangaCard from "../components/MangaCard";
 import SearchModal from "../components/SearchModal";
@@ -44,7 +45,7 @@ const Empty = ({ title, body, action, onAction }) => (
 
 export default function MyList() {
   const { showToast } = useToast();
-  const { query, setQuery, addQuery, setAddQuery, adult } = useUi();
+  const { query, addQuery, setAddQuery, adult } = useUi();
   const {
     items, loading, error, fetchList, addItem, updateItem, deleteItem, incrementChapter,
   } = useMangaList();
@@ -52,7 +53,7 @@ export default function MyList() {
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("recent");
   const [editItem, setEditItem] = useState(null);
-  const [busyIds, setBusyIds] = useState([]);
+  const { advance, isBusy } = useAdvance({ updateItem, incrementChapter });
 
   // ── What to show ───────────────────────────────────────────
   const visible = adult === "hide" ? items.filter((i) => !i.isNSFW) : items;
@@ -71,59 +72,7 @@ export default function MyList() {
   if (SORTS[sort].compare) shown.sort(SORTS[sort].compare);
 
   // ── Actions ────────────────────────────────────────────────
-  const undo = async (id, previous) => {
-    try {
-      await updateItem(id, previous);
-    } catch {
-      showToast("Couldn't undo that. Edit the title to fix it.", "error");
-    }
-  };
-
-  // Log the next chapter. Titles that were planned or on hold move to Reading.
-  const handleAdvance = async (item) => {
-    if (busyIds.includes(item._id)) return;
-    setBusyIds((ids) => [...ids, item._id]);
-    const previous = { chaptersRead: item.chaptersRead, status: item.status };
-    const next = item.chaptersRead + 1;
-
-    try {
-      let updated;
-      if (isCaughtUp(item)) {
-        updated = await updateItem(item._id, { status: "Completed" });
-      } else if (item.status === "Reading") {
-        updated = await incrementChapter(item._id);
-      } else {
-        const finished = item.totalChapters && next >= item.totalChapters;
-        updated = await updateItem(item._id, {
-          chaptersRead: next,
-          status: finished ? "Completed" : "Reading",
-        });
-      }
-
-      const message =
-        updated.status === "Completed"
-          ? `Finished ${item.title}`
-          : updated.status !== previous.status
-            ? `${item.title} moved to Reading, ch. ${updated.chaptersRead}`
-            : `${item.title}: ch. ${updated.chaptersRead} read`;
-      showToast(message, "success", {
-        key: item._id,
-        action: { label: "Undo", onClick: () => undo(item._id, previous) },
-      });
-    } catch (err) {
-      showToast(err.response?.data?.message || "Couldn't save that chapter. Try again.", "error");
-    } finally {
-      setBusyIds((ids) => ids.filter((id) => id !== item._id));
-    }
-  };
-
   // The dialogs show their own errors, so these only report success.
-  const handleAdd = async (itemData) => {
-    await addItem(itemData);
-    setQuery("");
-    showToast(`Added ${itemData.title}`, "success");
-  };
-
   const handleUpdate = async (id, updates) => {
     await updateItem(id, updates);
     showToast("Changes saved", "success");
@@ -170,9 +119,9 @@ export default function MyList() {
               <MangaCard
                 key={item._id}
                 item={item}
-                busy={busyIds.includes(item._id)}
+                busy={isBusy(item._id)}
                 showStatus={filter === "All"}
-                onAdvance={handleAdvance}
+                onAdvance={advance}
                 onEdit={setEditItem}
               />
             ))}
@@ -208,8 +157,8 @@ export default function MyList() {
                 <ContinueCard
                   key={item._id}
                   item={item}
-                  busy={busyIds.includes(item._id)}
-                  onAdvance={handleAdvance}
+                  busy={isBusy(item._id)}
+                  onAdvance={advance}
                 />
               ))}
             </ul>
@@ -265,20 +214,26 @@ export default function MyList() {
 
       {addQuery !== null && (
         <SearchModal
-          isOpen
           initialQuery={addQuery}
+          items={items}
           onClose={() => setAddQuery(null)}
-          onAdd={handleAdd}
+          onAdd={addItem}
+          onEdit={(item) => {
+            setAddQuery(null);
+            setEditItem(item);
+          }}
         />
       )}
 
-      <EditModal
-        isOpen={!!editItem}
-        item={editItem}
-        onClose={() => setEditItem(null)}
-        onUpdate={handleUpdate}
-        onDelete={handleDelete}
-      />
+      {editItem && (
+        <EditModal
+          key={editItem._id}
+          item={editItem}
+          onClose={() => setEditItem(null)}
+          onUpdate={handleUpdate}
+          onDelete={handleDelete}
+        />
+      )}
     </>
   );
 }

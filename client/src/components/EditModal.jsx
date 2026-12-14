@@ -1,281 +1,256 @@
-// ============================================================
-// Edit Modal Component
-// ============================================================
-// Opens when user clicks "Edit" on a manga card.
-// Allows updating status, chapters read, rating, and notes.
-// Also has a DELETE button to remove from list.
-// ============================================================
+// Edit panel: status, chapter, rating and notes for one title.
+// Mounted only while open, so its form always starts from the saved item.
 
-import { useState, useEffect } from "react";
-import { coverThumb } from "../lib/library";
+import { useState } from "react";
+import Cover from "./Cover";
+import Dialog from "./Dialog";
+import { STATUSES, STATUS_LABELS } from "../lib/library";
 
-const STATUS_OPTIONS = ["Reading", "Completed", "On Hold", "Dropped", "Plan to Read"];
-const STATUS_COLORS = {
-  Reading: "var(--color-reading)",
-  Completed: "var(--color-completed)",
-  "On Hold": "var(--color-on-hold)",
-  Dropped: "var(--color-dropped)",
-  "Plan to Read": "var(--color-plan-to-read)",
-};
+const toCount = (value) => Math.max(0, parseInt(value, 10) || 0);
 
-const EditModal = ({ isOpen, item, onClose, onUpdate, onDelete }) => {
-  const [form, setForm] = useState({
-    status: "Plan to Read",
-    chaptersRead: 0,
-    totalChapters: "",
-    userRating: "",
-    notes: "",
-  });
-  const [loading, setLoading] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
+const Field = ({ label, children }) => (
+  <fieldset className="min-w-0">
+    <legend className="text-sm font-semibold mb-2">{label}</legend>
+    {children}
+  </fieldset>
+);
+
+const inputClass =
+  "h-12 rounded-lg bg-bg-primary border border-border text-center text-lg tabular-nums hover:border-border-hover focus:border-accent focus:outline-none";
+const stepClass =
+  "size-12 shrink-0 rounded-lg bg-bg-elevated hover:bg-border text-xl font-semibold disabled:opacity-40";
+const ghostClass =
+  "min-h-11 px-4 rounded-lg border border-border hover:border-border-hover font-semibold";
+
+const EditModal = ({ item, onClose, onUpdate, onDelete }) => {
+  const initial = {
+    status: item.status,
+    chaptersRead: String(item.chaptersRead ?? 0),
+    totalChapters: item.totalChapters ? String(item.totalChapters) : "",
+    userRating: item.userRating ?? null,
+    notes: item.notes || "",
+  };
+  const [form, setForm] = useState(initial);
+  const [confirm, setConfirm] = useState(null); // null | "remove" | "discard"
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  // Populate form when item changes
-  useEffect(() => {
-    if (item) {
-      setForm({
-        status: item.status || "Plan to Read",
-        chaptersRead: item.chaptersRead || 0,
-        totalChapters: item.totalChapters ?? "",
-        userRating: item.userRating ?? "",
-        notes: item.notes || "",
-      });
-      setDeleteConfirm(false);
-      setError("");
-    }
-  }, [item]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+  const set = (changes) => {
+    setForm((f) => ({ ...f, ...changes }));
     setError("");
+    setConfirm(null);
+  };
 
+  const dirty = Object.keys(initial).some((key) => form[key] !== initial[key]);
+  const read = toCount(form.chaptersRead);
+  const total = toCount(form.totalChapters) || null;
+
+  const handleStatus = (status) =>
+    // Finishing a series means every chapter is read
+    set(status === "Completed" && total ? { status, chaptersRead: String(total) } : { status });
+
+  const requestClose = () => {
+    if (saving) return;
+    if (dirty && confirm !== "discard") setConfirm("discard");
+    else onClose();
+  };
+
+  const run = async (action, fallback) => {
+    setSaving(true);
+    setError("");
     try {
-      await onUpdate(item._id, {
-        status: form.status,
-        chaptersRead: parseInt(form.chaptersRead) || 0,
-        totalChapters: form.totalChapters ? parseInt(form.totalChapters) : null,
-        userRating: form.userRating ? parseInt(form.userRating) : null,
-        notes: form.notes,
-      });
+      await action();
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || "Update failed");
-    } finally {
-      setLoading(false);
+      setError(err.response?.data?.message || fallback);
+      setSaving(false);
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteConfirm) {
-      setDeleteConfirm(true);
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (total && read > total) {
+      setError(`You've entered ${read} chapters read, but the total is ${total}.`);
       return;
     }
-    setLoading(true);
-    try {
-      await onDelete(item._id);
-      onClose();
-    } catch (err) {
-      setError(err.response?.data?.message || "Delete failed");
-    } finally {
-      setLoading(false);
-    }
+    run(
+      () =>
+        onUpdate(item._id, {
+          status: form.status,
+          chaptersRead: read,
+          totalChapters: total,
+          userRating: form.userRating,
+          notes: form.notes,
+        }),
+      "Your changes weren't saved. Try again."
+    );
   };
 
-  if (!isOpen || !item) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="relative w-full max-w-lg bg-bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-slide-up">
-        {/* Header */}
-        <div className="p-6 border-b border-border flex items-center justify-between">
-          <h2
-            className="text-2xl font-bold text-white"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Edit title
-          </h2>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-bg-elevated hover:bg-border flex items-center justify-center text-text-muted hover:text-white transition-all"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6">
-          {/* Manga preview */}
-          <div className="flex gap-4 mb-6">
-            <img
-              src={coverThumb(item.coverUrl, 256)}
-              alt={item.title}
-              className="w-16 h-22 rounded-lg object-cover"
-              onError={(e) => {
-                e.target.src = `https://placehold.co/64x88/0f0f1e/6b6b80?text=Cover`;
-              }}
-            />
-            <div>
-              <h3 className="text-white font-semibold">{item.title}</h3>
-              <div className="flex items-center gap-2 mt-1">
-                <span className="px-2 py-0.5 text-xs rounded bg-bg-elevated text-text-secondary">
-                  {item.type}
-                </span>
-                {item.isNSFW && (
-                  <span className="px-2 py-0.5 text-xs rounded bg-nsfw/20 text-nsfw font-semibold">
-                    18+
-                  </span>
-                )}
-              </div>
+    <Dialog title="Edit" side="panel" onClose={requestClose}>
+      <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-7">
+          <div className="flex items-center gap-4">
+            <div className="w-14 shrink-0">
+              <Cover src={item.coverUrl} title="" isNSFW={item.isNSFW} size={256} badge={false} />
+            </div>
+            <div className="min-w-0">
+              <p className="font-semibold leading-snug line-clamp-2">{item.title}</p>
+              <p className="mt-0.5 text-sm text-text-muted">
+                {[item.type, item.isNSFW && "18+"].filter(Boolean).join(" · ")}
+              </p>
             </div>
           </div>
 
-          {error && (
-            <div className="mb-4 p-3 rounded-lg bg-error/10 border border-error/30 text-error text-sm">
-              {error}
+          <Field label="Status">
+            <div className="flex flex-wrap gap-2">
+              {STATUSES.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={form.status === status}
+                  onClick={() => handleStatus(status)}
+                  className={`min-h-11 px-4 rounded-lg text-sm font-semibold transition-colors ${
+                    form.status === status
+                      ? "bg-text-primary text-bg-primary"
+                      : "bg-bg-elevated text-text-secondary hover:text-text-primary hover:bg-border"
+                  }`}
+                >
+                  {STATUS_LABELS[status]}
+                </button>
+              ))}
             </div>
-          )}
+          </Field>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Status */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                Status
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {STATUS_OPTIONS.map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setForm((f) => ({ ...f, status }))}
-                    className="px-3 py-2 rounded-lg text-xs font-medium border transition-all duration-200"
-                    style={{
-                      borderColor:
-                        form.status === status
-                          ? STATUS_COLORS[status]
-                          : "var(--color-border)",
-                      backgroundColor:
-                        form.status === status
-                          ? `color-mix(in srgb, ${STATUS_COLORS[status]} 12%, transparent)`
-                          : "var(--color-bg-input)",
-                      color:
-                        form.status === status
-                          ? STATUS_COLORS[status]
-                          : "var(--color-text-secondary)",
-                    }}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Chapters & Total & Rating */}
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="block text-sm font-medium text-text-secondary mb-2">
-                  Ch. Read
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.chaptersRead}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, chaptersRead: e.target.value }))
-                  }
-                  className="w-full px-3 py-2.5 rounded-xl bg-bg-input border border-border text-white focus:outline-none focus:border-accent transition-all text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-text-secondary mb-2">
-                  Total Ch.
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.totalChapters}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, totalChapters: e.target.value }))
-                  }
-                  placeholder="?"
-                  className="w-full px-3 py-2.5 rounded-xl bg-bg-input border border-border text-white placeholder-text-muted focus:outline-none focus:border-accent transition-all text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-text-secondary mb-2">
-                  Rating
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={form.userRating}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, userRating: e.target.value }))
-                  }
-                  placeholder="1-10"
-                  className="w-full px-3 py-2.5 rounded-xl bg-bg-input border border-border text-white placeholder-text-muted focus:outline-none focus:border-accent transition-all text-sm"
-                />
-              </div>
-            </div>
-
-            {/* Notes */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                Notes
-              </label>
-              <textarea
-                value={form.notes}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, notes: e.target.value }))
-                }
-                placeholder="Your thoughts..."
-                rows={3}
-                maxLength={500}
-                className="w-full px-4 py-2.5 rounded-xl bg-bg-input border border-border text-white placeholder-text-muted focus:outline-none focus:border-accent transition-all resize-none text-sm"
+          <Field label="Chapters read">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="One chapter less"
+                disabled={read === 0}
+                onClick={() => set({ chaptersRead: String(read - 1) })}
+                className={stepClass}
+              >
+                −
+              </button>
+              <input
+                inputMode="numeric"
+                aria-label="Chapters read"
+                value={form.chaptersRead}
+                onChange={(e) => set({ chaptersRead: e.target.value.replace(/\D/g, "") })}
+                onFocus={(e) => e.target.select()}
+                className={`${inputClass} w-20 min-w-0`}
+              />
+              <button
+                type="button"
+                aria-label="One chapter more"
+                disabled={Boolean(total) && read >= total}
+                onClick={() => set({ chaptersRead: String(read + 1) })}
+                className={stepClass}
+              >
+                +
+              </button>
+              <span className="text-text-muted px-1">of</span>
+              <input
+                inputMode="numeric"
+                aria-label="Total chapters, leave empty if unknown"
+                placeholder="?"
+                value={form.totalChapters}
+                onChange={(e) => set({ totalChapters: e.target.value.replace(/\D/g, "") })}
+                onFocus={(e) => e.target.select()}
+                className={`${inputClass} w-20 min-w-0`}
               />
             </div>
+          </Field>
 
-            {/* Actions */}
-            <div className="flex gap-3 pt-2">
+          <Field label={form.userRating ? `Your rating: ${form.userRating} of 10` : "Your rating"}>
+            <div className="grid grid-cols-10 gap-1">
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-label={`Rate ${value} of 10`}
+                  aria-pressed={form.userRating === value}
+                  onClick={() => set({ userRating: form.userRating === value ? null : value })}
+                  className={`h-11 rounded-md text-sm font-semibold tabular-nums transition-colors ${
+                    form.userRating && value <= form.userRating
+                      ? "bg-text-primary text-bg-primary"
+                      : "bg-bg-elevated text-text-secondary hover:bg-border"
+                  }`}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+            {form.userRating && (
               <button
                 type="button"
-                onClick={handleDelete}
-                className={`px-4 py-2.5 rounded-xl text-sm font-medium border transition-all duration-200 ${
-                  deleteConfirm
-                    ? "bg-error border-error text-white"
-                    : "border-error/30 text-error hover:bg-error/10"
-                }`}
+                onClick={() => set({ userRating: null })}
+                className="mt-1 min-h-9 text-sm text-text-muted hover:text-text-primary underline underline-offset-2"
               >
-                {deleteConfirm ? "Confirm Delete" : "Delete"}
+                Clear rating
               </button>
-              <div className="flex-1" />
+            )}
+          </Field>
+
+          <Field label="Notes">
+            <textarea
+              aria-label="Notes"
+              value={form.notes}
+              onChange={(e) => set({ notes: e.target.value })}
+              rows={3}
+              maxLength={500}
+              className="block w-full px-3 py-2.5 rounded-lg bg-bg-primary border border-border resize-none hover:border-border-hover focus:border-accent focus:outline-none"
+            />
+          </Field>
+        </div>
+
+        <div className="shrink-0 border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {error && <p role="alert" className="mb-3 text-sm text-error">{error}</p>}
+          {confirm ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3">
+              <p className="flex-1 min-w-40 text-sm font-medium">
+                {confirm === "remove"
+                  ? "Remove this title and its progress?"
+                  : "Discard your changes?"}
+              </p>
+              <button type="button" onClick={() => setConfirm(null)} className={ghostClass}>
+                {confirm === "remove" ? "Cancel" : "Keep editing"}
+              </button>
               <button
                 type="button"
-                onClick={onClose}
-                className="px-4 py-2.5 rounded-xl border border-border text-text-secondary hover:border-border-hover hover:text-white transition-all text-sm"
+                disabled={saving}
+                onClick={() =>
+                  confirm === "remove"
+                    ? run(() => onDelete(item._id), "That title wasn't removed. Try again.")
+                    : onClose()
+                }
+                className="min-h-11 px-4 rounded-lg bg-error text-bg-primary font-semibold disabled:opacity-60"
               >
-                Cancel
+                {confirm === "remove" ? "Remove" : "Discard"}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirm("remove")}
+                className="min-h-11 px-3 rounded-lg font-semibold text-error hover:bg-bg-elevated"
+              >
+                Remove
               </button>
               <button
                 type="submit"
-                disabled={loading}
-                className="px-6 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-semibold transition-all disabled:opacity-50 text-sm"
+                disabled={saving || !dirty}
+                className="flex-1 min-h-11 px-5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent font-semibold disabled:bg-bg-elevated disabled:text-text-muted"
               >
-                {loading ? "Saving..." : "Save"}
+                {saving ? "Saving…" : "Save changes"}
               </button>
             </div>
-          </form>
+          )}
         </div>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 };
 

@@ -37,17 +37,26 @@ const getCoverUrl = (manga) => {
   return "";
 };
 
-// Helper: extract English title (fallback to any available title)
-const getTitle = (manga) => {
+// Helper: the title MangaDex files the series under, often romanised
+// (e.g. "Na Honjaman Level-Up")
+const getMainTitle = (manga) => {
   const titles = manga.attributes?.title || {};
-  return (
-    titles.en ||
-    titles["ja-ro"] ||
-    titles["ko-ro"] ||
-    titles["zh-ro"] ||
-    Object.values(titles)[0] ||
-    "Unknown Title"
-  );
+  return titles.en || Object.values(titles)[0] || "Unknown Title";
+};
+
+// Helper: English title. When the main title isn't English, the first English
+// alternative is the name readers know (e.g. "Solo Leveling").
+const getTitle = (manga) =>
+  manga.attributes?.title?.en ||
+  (manga.attributes?.altTitles || []).find((t) => t.en)?.en ||
+  getMainTitle(manga);
+
+// Helper: total chapters, only for finished series where the number is final
+const getTotalChapters = (manga) => {
+  const last = Number(manga.attributes?.lastChapter);
+  return manga.attributes?.status === "completed" && Number.isInteger(last) && last > 0
+    ? last
+    : null;
 };
 
 // Helper: check if content is NSFW
@@ -65,7 +74,7 @@ exports.searchManga = async (req, res) => {
     }
 
     // Build cache key from search params
-    const cacheKey = `search:${title.toLowerCase().trim()}:${limit}:${offset}`;
+    const cacheKey = `search:v2:${title.toLowerCase().trim()}:${limit}:${offset}`;
 
     // Check cache first
     const cached = await MangaCache.findOne({ cacheKey });
@@ -89,6 +98,8 @@ exports.searchManga = async (req, res) => {
     const results = response.data.data.map((manga) => ({
       mangaId: manga.id,
       title: getTitle(manga),
+      totalChapters: getTotalChapters(manga),
+      year: manga.attributes?.year,
       coverUrl: getCoverUrl(manga),
       type: getTypeFromLang(manga.attributes?.originalLanguage),
       contentRating: manga.attributes?.contentRating,
@@ -128,7 +139,7 @@ exports.searchManga = async (req, res) => {
 exports.getManga = async (req, res) => {
   try {
     const { id } = req.params;
-    const cacheKey = `manga:${id}`;
+    const cacheKey = `manga:v2:${id}`;
 
     // Check cache first
     const cached = await MangaCache.findOne({ cacheKey });
@@ -148,6 +159,8 @@ exports.getManga = async (req, res) => {
     const result = {
       mangaId: manga.id,
       title: getTitle(manga),
+      originalTitle: getMainTitle(manga),
+      totalChapters: getTotalChapters(manga),
       coverUrl: getCoverUrl(manga),
       type: getTypeFromLang(manga.attributes?.originalLanguage),
       contentRating: manga.attributes?.contentRating,

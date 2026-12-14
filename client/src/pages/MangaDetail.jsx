@@ -1,330 +1,280 @@
-// ============================================================
-// Manga Detail Page
-// ============================================================
-// Full detail view for a manga/manhwa. Shows cover, description,
-// tags, authors, user's tracking data, and a "Read on MangaDex" link.
-// Data comes from our MangaDex proxy + user's list item if they have one.
-// ============================================================
+// Detail page: what the series is, and where you are in it.
 
-import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
-import { useUi } from "../context/uiContext";
-import { coverThumb } from "../lib/library";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
+import useMangaList from "../hooks/useMangaList";
+import useAdvance from "../hooks/useAdvance";
+import { useToast } from "../context/ToastContext";
+import Cover from "../components/Cover";
+import EditModal from "../components/EditModal";
+import ProgressBar from "../components/ProgressBar";
+import { STATUS_LABELS, canAdvance, isCaughtUp, progressText } from "../lib/library";
 
-const STATUS_COLORS = {
-  Reading: "#ff8052",
-  Completed: "#5cc9a0",
-  "On Hold": "#e8c069",
-  Dropped: "#f07a8c",
-  "Plan to Read": "#6fb3d4",
+const primary =
+  "min-h-11 px-5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent font-semibold tabular-nums disabled:opacity-60";
+const secondary =
+  "min-h-11 px-5 rounded-lg bg-bg-elevated hover:bg-border font-semibold disabled:opacity-60";
+
+// MangaDex descriptions contain light markdown; show them as plain text
+const plain = (text) =>
+  text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|__/g, "")
+    .replace(/^\s*-{3,}\s*$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+const Description = ({ text }) => {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 420;
+  return (
+    <section>
+      <h2 className="font-heading text-xl font-bold mb-2">About</h2>
+      <p className={`whitespace-pre-line break-words leading-relaxed text-text-secondary max-w-prose ${long && !open ? "line-clamp-5" : ""}`}>
+        {text}
+      </p>
+      {long && (
+        <button
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="min-h-11 font-semibold text-accent hover:underline"
+        >
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </section>
+  );
 };
 
-export default function MangaDetail() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const { setAddQuery } = useUi();
-  const [manga, setManga] = useState(null);
-  const [listItem, setListItem] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+const Tracking = ({ item, loading, error, retry, onAdd, onAdvance, advancing, onEdit }) => {
+  const [adding, setAdding] = useState(false);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      setError("");
-      try {
-        // Fetch manga details from MangaDex proxy
-        const { data: mangaData } = await api.get(`/manga/${id}`);
-        setManga(mangaData);
+  if (loading) return <div className="h-28 rounded-xl bg-bg-card animate-pulse" />;
+  if (error) {
+    return (
+      <div className="rounded-xl bg-bg-card p-5">
+        <p className="text-text-secondary mb-3">We couldn't check your library.</p>
+        <button onClick={retry} className={secondary}>Try again</button>
+      </div>
+    );
+  }
 
-        // Check if this manga is on the user's list
-        try {
-          const { data: listData } = await api.get("/list");
-          const found = listData.find((item) => item.mangaId === id);
-          if (found) setListItem(found);
-        } catch {
-          // User might not be logged in, ignore
-        }
-      } catch (err) {
-        setError(err.response?.data?.message || "Failed to load manga details.");
-      } finally {
-        setLoading(false);
-      }
+  if (!item) {
+    const add = async (status) => {
+      setAdding(true);
+      await onAdd(status);
+      setAdding(false);
     };
-    fetchData();
-  }, [id]);
-
-  if (loading) {
     return (
-      <div style={{
-        minHeight: "calc(100vh - 64px)", background: "#141518",
-        display: "flex", alignItems: "center", justifyContent: "center",
-      }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{
-            width: 48, height: 48, border: "3px solid #33363c",
-            borderTop: "3px solid #ff8052", borderRadius: "50%",
-            animation: "spin 1s linear infinite", margin: "0 auto 16px",
-          }} />
-          <p style={{ color: "var(--color-text-muted)", fontSize: 14 }}>Loading manga details...</p>
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <div className="rounded-xl bg-bg-card p-5">
+        <p className="font-semibold mb-3">Add to your library</p>
+        <div className="flex flex-wrap gap-3">
+          <button onClick={() => add("Reading")} disabled={adding} className={primary}>Reading</button>
+          <button onClick={() => add("Plan to Read")} disabled={adding} className={secondary}>Plan to read</button>
         </div>
       </div>
     );
   }
 
-  if (error || !manga) {
-    return (
-      <div style={{
-        minHeight: "calc(100vh - 64px)", background: "#141518",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        flexDirection: "column", gap: 16,
-      }}>
-        <div style={{ fontSize: 48 }}>😵</div>
-        <p style={{ color: "#f07a8c", fontSize: 16 }}>{error || "Manga not found"}</p>
-        <button
-          onClick={() => navigate(-1)}
-          style={{
-            background: "#33363c", border: "1px solid #333", borderRadius: 99,
-            color: "#aaa", fontSize: 13, padding: "8px 20px", cursor: "pointer",
-          }}
-        >← Go Back</button>
-      </div>
-    );
-  }
-
-  const statusColor = listItem ? STATUS_COLORS[listItem.status] : null;
-
+  const status = STATUS_LABELS[item.status];
+  const progress = progressText(item);
   return (
-    <div style={{
-      minHeight: "calc(100vh - 64px)", background: "#141518",
-      color: "#fff", fontFamily: "var(--font-body)",
-    }}>
-      {/* Hero Banner */}
-      <div style={{
-        position: "relative", overflow: "hidden", height: 300,
-      }}>
-        {/* Blurred cover background */}
-        <div style={{
-          position: "absolute", inset: 0,
-          backgroundImage: `url(${coverThumb(manga.coverUrl, 256)})`,
-          backgroundSize: "cover", backgroundPosition: "center",
-          filter: "blur(30px) brightness(0.3)", transform: "scale(1.2)",
-        }} />
-        <div style={{
-          position: "absolute", inset: 0,
-          background: "linear-gradient(to bottom, transparent 0%, #141518 100%)",
-        }} />
-
-        {/* Back button */}
-        <button
-          onClick={() => navigate(-1)}
-          style={{
-            position: "absolute", top: 20, left: 20, zIndex: 10,
-            background: "rgba(0,0,0,0.5)", border: "1px solid #333",
-            borderRadius: 99, color: "#fff", fontSize: 13, fontWeight: 600,
-            padding: "8px 16px", cursor: "pointer", backdropFilter: "blur(10px)",
-          }}
-        >← Back</button>
+    <div className="rounded-xl bg-bg-card p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 mb-3">
+        <p className="text-lg font-semibold tabular-nums">{progress}</p>
+        <p className="text-text-muted">
+          {status}
+          {item.userRating ? ` · ★ ${item.userRating}` : ""}
+        </p>
       </div>
-
-      {/* Content */}
-      <div className="max-w-[900px] mx-auto px-4 md:px-6 -mt-[100px] md:-mt-[140px] relative z-10">
-        <div className="flex flex-col md:flex-row gap-6 md:gap-8">
-
-          {/* Cover Image */}
-          <div className="flex-shrink-0 flex flex-col items-center md:items-start mx-auto md:mx-0">
-            <img
-              src={coverThumb(manga.coverUrl)}
-              alt={manga.title}
-              className="w-[200px] h-[290px] rounded-2xl object-cover border-[3px] border-[#33363c] shadow-[0_12px_40px_rgba(0,0,0,0.6)]"
-              onError={(e) => {
-                e.target.src = `https://placehold.co/200x290/0f0f1e/666?text=No+Cover`;
-              }}
-            />
-
-            {/* Read on MangaDex button */}
-            <a
-              href={`https://mangadex.org/title/${manga.mangaId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                marginTop: 12, padding: "10px 16px", borderRadius: 12,
-                background: "var(--color-accent)", color: "var(--color-on-accent)", fontSize: 13, fontWeight: 700,
-                textDecoration: "none", letterSpacing: 0.5,
-                transition: "all 0.2s",
-              }}
-            >
-              Read on MangaDex
-            </a>
-          </div>
-
-          {/* Info */}
-          <div className="flex-1 min-w-0 flex flex-col items-center md:items-start text-center md:text-left mt-4 md:mt-0">
-            {/* Type + Content Rating badges */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <span style={{
-                fontSize: 10, fontWeight: 700, letterSpacing: 1,
-                color: "#ff8052", textTransform: "uppercase",
-                background: "#272a2f", padding: "3px 10px", borderRadius: 99,
-              }}>{manga.type}</span>
-              <span style={{
-                fontSize: 10, fontWeight: 600, letterSpacing: 0.5,
-                color: manga.isNSFW ? "#f07a8c" : "#95989f", textTransform: "uppercase",
-                background: manga.isNSFW ? "#f07a8c18" : "#88888818",
-                padding: "3px 10px", borderRadius: 99,
-              }}>{manga.contentRating}</span>
-              {manga.isNSFW && (
-                <span style={{
-                  fontSize: 9, fontWeight: 800, letterSpacing: 1,
-                  background: "#f07a8c", color: "#141518",
-                  padding: "3px 8px", borderRadius: 99,
-                }}>18+</span>
-              )}
-              {manga.year && (
-                <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{manga.year}</span>
-              )}
-              {manga.status && (
-                <span style={{
-                  fontSize: 10, fontWeight: 600, color: "#5cc9a0",
-                  textTransform: "capitalize",
-                }}>{manga.status}</span>
-              )}
-            </div>
-
-            {/* Title */}
-            <h1 className="font-heading font-bold text-3xl md:text-4xl leading-tight mb-2 text-white">{manga.title}</h1>
-
-            {/* Authors */}
-            {(manga.authors?.length > 0 || manga.artists?.length > 0) && (
-              <p style={{ fontSize: 13, color: "var(--color-text-muted)", marginBottom: 16 }}>
-                {manga.authors?.length > 0 && (
-                  <span>By <span style={{ color: "#ccc" }}>{manga.authors.join(", ")}</span></span>
-                )}
-                {manga.artists?.length > 0 && manga.artists.join("") !== manga.authors?.join("") && (
-                  <span> • Art by <span style={{ color: "#ccc" }}>{manga.artists.join(", ")}</span></span>
-                )}
-              </p>
-            )}
-
-            {/* User's tracking data card */}
-            {listItem && (
-              <div style={{
-                background: "#1d1f23", border: `1px solid ${statusColor}44`,
-                borderRadius: 14, padding: "16px 20px", marginBottom: 20,
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
-                  <span style={{
-                    fontSize: 11, fontWeight: 700, letterSpacing: 1,
-                    color: "#141518", textTransform: "uppercase",
-                    background: statusColor, padding: "3px 12px", borderRadius: 99,
-                  }}>{listItem.status}</span>
-                  {listItem.userRating && (
-                    <span style={{ color: "#ff8052", fontWeight: 700, fontSize: 14 }}>
-                      ★ {listItem.userRating}/10
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: "flex", gap: 24, fontSize: 13, color: "var(--color-text-muted)" }}>
-                  <span>
-                    Chapters: <span style={{ color: "#ccc", fontWeight: 700 }}>
-                      {listItem.chaptersRead}{listItem.totalChapters ? ` / ${listItem.totalChapters}` : ""}
-                    </span>
-                  </span>
-                </div>
-                {listItem.notes && (
-                  <p style={{ fontSize: 12, color: "var(--color-text-muted)", marginTop: 8, fontStyle: "italic" }}>
-                    "{listItem.notes}"
-                  </p>
-                )}
-                {/* Progress bar */}
-                {listItem.totalChapters && (
-                  <div style={{ width: "100%", background: "#272a2f", borderRadius: 99, height: 4, marginTop: 10 }}>
-                    <div style={{
-                      width: `${Math.min(100, (listItem.chaptersRead / listItem.totalChapters) * 100)}%`,
-                      height: "100%", borderRadius: 99,
-                      background: listItem.chaptersRead >= listItem.totalChapters
-                        ? "#5cc9a0" : `linear-gradient(90deg, ${statusColor}, ${statusColor}88)`,
-                      transition: "width 0.4s ease",
-                    }} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {!listItem && (
-              <div style={{
-                background: "#1d1f23", border: "1px solid #33363c",
-                borderRadius: 14, padding: "16px 20px", marginBottom: 20,
-                textAlign: "center",
-              }}>
-                <p style={{ color: "var(--color-text-muted)", fontSize: 13, marginBottom: 8 }}>Not in your library yet</p>
-                <Link
-                  to="/"
-                  onClick={() => setAddQuery(manga.title)}
-                  style={{
-                    color: "#ff8052", fontSize: 13, fontWeight: 600,
-                    textDecoration: "none",
-                  }}
-                >Add to library</Link>
-              </div>
-            )}
-
-            {/* Description */}
-            {manga.description && (
-              <div style={{ marginBottom: 20 }}>
-                <h3 className="font-heading font-bold text-lg text-text-muted mb-2 text-center md:text-left">Description</h3>
-                <p style={{
-                  fontSize: 14, lineHeight: 1.7, color: "#aaa",
-                  maxHeight: 200, overflow: "auto",
-                }}>{manga.description}</p>
-              </div>
-            )}
-
-            {/* Genres */}
-            {manga.genres?.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <h3 style={{
-                  fontFamily: "var(--font-heading)", fontWeight: 700,
-                  fontSize: 18, letterSpacing: 1, color: "var(--color-text-muted)", marginBottom: 8,
-                }}>Genres</h3>
-                <div className="flex flex-wrap gap-1.5 justify-center md:justify-start">
-                  {manga.genres.map((genre) => (
-                    <span key={genre} style={{
-                      fontSize: 11, fontWeight: 600, color: "#ff8052",
-                      background: "#272a2f", padding: "4px 12px", borderRadius: 99,
-                      border: "1px solid #33363c",
-                    }}>{genre}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* All Tags */}
-            {manga.tags?.length > 0 && (
-              <div>
-                <h3 style={{
-                  fontFamily: "var(--font-heading)", fontWeight: 700,
-                  fontSize: 18, letterSpacing: 1, color: "var(--color-text-muted)", marginBottom: 8,
-                }}>Tags</h3>
-                <div className="flex flex-wrap gap-1.5 justify-center md:justify-start">
-                  {manga.tags.map((tag) => (
-                    <span key={tag} style={{
-                      fontSize: 10, color: "var(--color-text-muted)", background: "#33363c",
-                      padding: "3px 10px", borderRadius: 99,
-                    }}>{tag}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+      {item.totalChapters && <ProgressBar value={item.chaptersRead} total={item.totalChapters} />}
+      {item.notes && (
+        <p className="mt-4 whitespace-pre-line break-words text-text-secondary">{item.notes}</p>
+      )}
+      <div className="mt-5 flex flex-wrap gap-3">
+        {canAdvance(item) && (
+          <button onClick={() => onAdvance(item)} disabled={advancing} className={primary}>
+            {isCaughtUp(item) ? "Mark completed" : `Mark ch. ${item.chaptersRead + 1} read`}
+          </button>
+        )}
+        <button onClick={onEdit} className={secondary}>Edit</button>
       </div>
-
-      {/* Bottom spacer */}
-      <div style={{ height: 60 }} />
     </div>
   );
+};
+
+const DetailContent = ({ id }) => {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const list = useMangaList();
+  const { advance, isBusy } = useAdvance(list);
+  const [fetched, setFetched] = useState(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get(`/manga/${id}`)
+      .then(({ data }) => {
+        if (cancelled) return;
+        setFetched(data);
+        setError("");
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || "Couldn't load this title.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, attempt]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  const item = list.items.find((i) => i.mangaId === id);
+  // The saved copy is enough to show something while MangaDex loads or is down
+  const manga = fetched || item;
+
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"));
+
+  const handleAdd = async (status) => {
+    try {
+      await list.addItem({
+        mangaId: manga.mangaId,
+        title: manga.title,
+        coverUrl: manga.coverUrl,
+        type: manga.type,
+        genres: manga.genres,
+        isNSFW: manga.isNSFW,
+        totalChapters: manga.totalChapters,
+        status,
+      });
+      showToast(`Added ${manga.title}`, "success");
+    } catch (err) {
+      showToast(err.response?.data?.message || "That wasn't added. Try again.", "error");
+    }
+  };
+
+  const back = (
+    <button onClick={goBack} className="min-h-11 -ml-3 px-3 rounded-lg font-semibold text-text-secondary hover:text-text-primary hover:bg-bg-elevated">
+      ← Back
+    </button>
+  );
+  const shell = "max-w-5xl mx-auto px-4 md:px-6 pt-3 pb-28 md:pb-16";
+
+  if (!manga) {
+    return (
+      <main className={shell}>
+        {back}
+        {error ? (
+          <div className="py-16 text-center">
+            <h1 className="font-heading text-xl font-bold">This title didn't load</h1>
+            <p className="mt-2 mb-6 text-text-secondary">{error}</p>
+            <button onClick={() => setAttempt((n) => n + 1)} className={primary}>Try again</button>
+          </div>
+        ) : (
+          <div role="status" aria-label="Loading title" className="mt-4 flex gap-6 animate-pulse">
+            <div className="w-32 md:w-64 shrink-0 aspect-[2/3] rounded-lg bg-bg-card" />
+            <div className="flex-1 space-y-4">
+              <div className="h-9 w-2/3 rounded bg-bg-card" />
+              <div className="h-5 w-1/3 rounded bg-bg-card" />
+            </div>
+          </div>
+        )}
+      </main>
+    );
+  }
+
+  const people = [...new Set([...(manga.authors || []), ...(manga.artists || [])])];
+  const facts = [
+    manga.type,
+    fetched?.year,
+    fetched?.status && fetched.status[0].toUpperCase() + fetched.status.slice(1),
+    fetched?.totalChapters && `${fetched.totalChapters} chapters`,
+    manga.isNSFW && "18+",
+  ].filter(Boolean);
+  const tags = fetched?.tags?.length ? fetched.tags : manga.genres || [];
+
+  return (
+    <main className={shell}>
+      {back}
+      <div className="mt-2 grid grid-cols-[7.5rem_1fr] md:grid-cols-[16rem_1fr] gap-x-5 md:gap-x-10 gap-y-6">
+        <div className="md:row-span-2">
+          <Cover src={manga.coverUrl} title={manga.title} isNSFW={manga.isNSFW} badge={false} />
+        </div>
+
+        <header className="min-w-0 self-end md:self-start">
+          <h1 className="font-heading text-2xl md:text-4xl font-bold leading-tight break-words">{manga.title}</h1>
+          {fetched?.originalTitle && fetched.originalTitle !== manga.title && (
+            <p className="mt-1 text-text-muted break-words">{fetched.originalTitle}</p>
+          )}
+          <p className="mt-3 text-text-secondary">{facts.join(" · ")}</p>
+          {people.length > 0 && <p className="mt-1 text-sm text-text-muted">By {people.join(", ")}</p>}
+        </header>
+
+        <div className="col-span-2 md:col-span-1 min-w-0 space-y-8">
+          <Tracking
+            item={item}
+            loading={list.loading}
+            error={list.error}
+            retry={list.fetchList}
+            onAdd={handleAdd}
+            onAdvance={advance}
+            advancing={item ? isBusy(item._id) : false}
+            onEdit={() => setEditing(true)}
+          />
+
+          {error && (
+            <p className="text-text-secondary">
+              MangaDex details didn't load.{" "}
+              <button onClick={() => setAttempt((n) => n + 1)} className="font-semibold text-accent underline">Try again</button>
+            </p>
+          )}
+
+          {fetched?.description && <Description text={plain(fetched.description)} />}
+
+          {tags.length > 0 && (
+            <section>
+              <h2 className="font-heading text-xl font-bold mb-2">Tags</h2>
+              <p className="text-text-secondary leading-relaxed max-w-prose">{tags.join(", ")}</p>
+            </section>
+          )}
+
+          <a
+            href={`https://mangadex.org/title/${id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center min-h-11 font-semibold text-accent hover:underline"
+          >
+            Open on MangaDex ↗
+          </a>
+        </div>
+      </div>
+
+      {editing && item && (
+        <EditModal
+          item={item}
+          onClose={() => setEditing(false)}
+          onUpdate={async (itemId, updates) => {
+            await list.updateItem(itemId, updates);
+            showToast("Changes saved", "success");
+          }}
+          onDelete={async (itemId) => {
+            await list.deleteItem(itemId);
+            showToast("Removed from your library", "info");
+          }}
+        />
+      )}
+    </main>
+  );
+};
+
+// Keyed so moving between titles starts fresh
+export default function MangaDetail() {
+  const { id } = useParams();
+  return <DetailContent key={id} id={id} />;
 }
