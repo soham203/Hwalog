@@ -34,6 +34,8 @@ app.use(
     credentials: true, // Required for cookies to be sent/received cross-origin
   })
 );
+// Before express.json(): restoring a backup needs a higher size limit
+app.use("/api/backup", require("./routes/backup"));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -45,6 +47,7 @@ app.use(cookieParser());
 // /api/covers → cover images the user uploaded
 // /api/moments → saved chapters with a note
 // /api/history → what was read, and when
+// /api/backup → download or restore everything (mounted above)
 // /api/manga  → proxy to MangaDex API (avoids CORS issues in browser)
 
 const authRoutes = require("./routes/auth");

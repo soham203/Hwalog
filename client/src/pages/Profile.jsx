@@ -1,13 +1,15 @@
-// Profile: name and picture, reading stats, the 18+ display setting,
-// password, and log out.
+// Profile: name and picture, reading stats, the 18+ display setting, the
+// user's data, password, and log out.
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useMoments } from "../context/momentsContext";
 import { useUi } from "../context/uiContext";
 import useMangaList from "../hooks/useMangaList";
 import { avatarOf } from "../lib/avatars";
 import Avatar from "../components/Avatar";
+import DataSection from "../components/DataSection";
 import PasswordDialog from "../components/PasswordDialog";
 import ProfileEditor from "../components/ProfileEditor";
 import StatsStrip from "../components/StatsStrip";
@@ -24,7 +26,8 @@ const accountButton =
 export default function Profile() {
   const { user, logout } = useAuth();
   const { adult, setAdult, setQuery, setMomentQuery } = useUi();
-  const { stats, loading, error, fetchList } = useMangaList();
+  const { items, stats, loading, error, fetchList } = useMangaList();
+  const { reload: reloadMoments } = useMoments();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
@@ -85,6 +88,14 @@ export default function Profile() {
         </div>
         <p className="mt-2 text-sm text-text-muted">Saved on this device only.</p>
       </fieldset>
+
+      <DataSection
+        items={items}
+        onRestored={() => {
+          fetchList();
+          reloadMoments();
+        }}
+      />
 
       <section aria-labelledby="account-heading">
         <h2 id="account-heading" className="font-heading text-xl font-semibold mb-3">Account</h2>
