@@ -15,13 +15,14 @@ import SeriesMoments from "./pages/SeriesMoments";
 import History from "./pages/History";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import Landing from "./pages/Landing";
 import Profile from "./pages/Profile";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 
 // ── Protected Route Wrapper ──────────────────────────────────
-// Redirects to /login if user is not authenticated
-const ProtectedRoute = ({ children }) => {
+// Without a logged-in user, shows `fallback`, or redirects to /login
+const ProtectedRoute = ({ children, fallback = <Navigate to="/login" replace /> }) => {
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
@@ -35,7 +36,7 @@ const ProtectedRoute = ({ children }) => {
     );
   }
 
-  return isAuthenticated ? children : <Navigate to="/login" replace />;
+  return isAuthenticated ? children : fallback;
 };
 
 // ── Public Route Wrapper ─────────────────────────────────────
@@ -65,7 +66,7 @@ const AppContent = () => {
         <Route
           path="/"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute fallback={<Landing />}>
               <MyList />
             </ProtectedRoute>
           }

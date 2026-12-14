@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 360">
+  <path fill="#efe4cf" d="M0 0h240v360H0z"/>
+  <circle cx="126" cy="132" r="82" fill="#d8352a"/>
+  <path fill="#e2d3b7" d="M0 292q62-30 128-12t112-14v94H0z"/>
+  <path fill="#cbb892" d="M0 322q70-22 130-6t110-8v52H0z"/>
+  <!-- falling rain -->
+  <g stroke="#241a17" stroke-width="1.6" stroke-linecap="round" opacity=".4"><path d="M30 20l-9 34M66 60l-8 30M204 34l-9 34M222 110l-8 30M24 150l-9 34M196 190l-8 30M48 226l-7 26M176 12l-6 24"/></g>
+  <!-- blade stroke -->
+  <path fill="#241a17" d="M228 24q-70 92-126 168l-9-7Q156 100 222 20z"/>
+  <path fill="#fffaf0" d="M222 30q-60 80-112 150l-4-3Q160 104 222 30z"/>
+  <path fill="#241a17" d="M84 172l28 22-5 7-28-22zM92 190l9 7-26 33-9-7z"/>
+  <!-- swordsman: hat, cloak -->
+  <path fill="#241a17" d="M54 204q32-38 78-8l22 18q-58-10-112 4z"/>
+  <path fill="#3b2a25" d="M70 212q26-8 54-2l-4 22q-22 10-44 0z"/>
+  <path fill="#241a17" d="M74 228q24 10 46 0 34 30 44 92-24 18-64 18t-62-16q6-66 36-94z"/>
+  <path fill="#d8352a" d="M78 230q22 10 40 0l4 12q-24 12-48 1zM74 240q-30 6-52 32 24-6 34 4 6-20 22-28z"/>
+  <path fill="none" stroke="#efe4cf" stroke-width="2" opacity=".35" d="M98 246q-8 44-10 88M122 250q10 36 14 80"/>
+</svg>

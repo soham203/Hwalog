@@ -66,15 +66,25 @@ const SearchBox = () => {
 };
 
 const Navbar = () => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
   const { setQuery, setAddQuery } = useUi();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   if (!isAuthenticated) {
     return (
-      <header className="h-16 px-4 md:px-8 flex items-center">
-        <Link to="/login" className="flex items-center gap-2.5"><Logo /></Link>
+      <header className="max-w-[1248px] mx-auto h-16 px-4 md:px-6 flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-2.5"><Logo /></Link>
+        {pathname === "/" && !loading && (
+          <nav aria-label="Account" className="flex items-center gap-1 sm:gap-3">
+            <Link to="/login" className="min-h-11 px-3 flex items-center rounded-lg font-semibold text-text-secondary hover:text-text-primary">
+              Log in
+            </Link>
+            <Link to="/register" className="min-h-11 px-4 flex items-center rounded-lg bg-bg-elevated hover:bg-border font-semibold">
+              Sign up
+            </Link>
+          </nav>
+        )}
       </header>
     );
   }
