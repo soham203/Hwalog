@@ -6,6 +6,25 @@
 # Dependencies and builds
 node_modules/
 dist/
+coverage/
+
+# Logs
+*.log
+
+# Files downloaded from HwaLog (they contain your own library)
+hwalog-backup-*.json
+hwalog-library-*.csv
+
+# Editors and operating systems
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code settings for this computer only
+.claude/settings.local.json
 
 # Local copies of the old design (also kept in git history)
 backup-ui-*/

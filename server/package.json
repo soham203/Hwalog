@@ -1,6 +1,7 @@
 {
   "name": "manhwa-tracker-server",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Backend API for HwaLog, a manhwa reading log",
   "main": "server.js",
   "scripts": {
