@@ -44,6 +44,7 @@ app.use(cookieParser());
 // /api/list   → CRUD operations for user's manga tracking list
 // /api/covers → cover images the user uploaded
 // /api/moments → saved chapters with a note
+// /api/history → what was read, and when
 // /api/manga  → proxy to MangaDex API (avoids CORS issues in browser)
 
 const authRoutes = require("./routes/auth");
@@ -51,6 +52,7 @@ const profileRoutes = require("./routes/profile");
 const listRoutes = require("./routes/list");
 const coverRoutes = require("./routes/covers");
 const momentRoutes = require("./routes/moments");
+const historyRoutes = require("./routes/history");
 const mangaRoutes = require("./routes/manga");
 
 app.use("/api/auth", authRoutes);
@@ -58,6 +60,7 @@ app.use("/api/profile", profileRoutes);
 app.use("/api/list", listRoutes);
 app.use("/api/covers", coverRoutes);
 app.use("/api/moments", momentRoutes);
+app.use("/api/history", historyRoutes);
 app.use("/api/manga", mangaRoutes);
 
 // ── Health Check ────────────────────────────────────────────

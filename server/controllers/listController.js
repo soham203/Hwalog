@@ -13,6 +13,7 @@
 
 const CoverImage = require("../models/CoverImage");
 const ListItem = require("../models/ListItem");
+const { logProgress } = require("../lib/readingLog");
 
 const EDITABLE = [
   "status",
@@ -98,6 +99,10 @@ exports.updateItem = async (req, res) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
     }
 
+    const before =
+      updates.chaptersRead !== undefined &&
+      (await ListItem.findOne({ _id: id, userId: req.user.id }).select("chaptersRead"));
+
     // findOneAndUpdate ensures the item belongs to this user
     const item = await ListItem.findOneAndUpdate(
       { _id: id, userId: req.user.id },
@@ -109,6 +114,7 @@ exports.updateItem = async (req, res) => {
       return res.status(404).json({ message: "Item not found." });
     }
 
+    if (before) await logProgress(item, before.chaptersRead);
     res.json(item);
   } catch (error) {
     if (error.name === "ValidationError") {
@@ -167,6 +173,7 @@ exports.incrementChapter = async (req, res) => {
     }
 
     await item.save();
+    await logProgress(item, item.chaptersRead - 1);
     res.json(item);
   } catch (error) {
     console.error("Increment chapter error:", error);

@@ -8,7 +8,7 @@ import { useUi } from "../context/uiContext";
 import { avatarOf } from "../lib/avatars";
 import Avatar from "./Avatar";
 import LogoMark from "./LogoMark";
-import { BookmarkIcon, CloseIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
+import { BookmarkIcon, CloseIcon, HistoryIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from "./icons";
 
 const Logo = ({ compact }) => (
   <>
@@ -104,6 +104,7 @@ const Navbar = () => {
           <nav aria-label="Main" className="hidden md:flex items-center gap-1 -mx-3">
             <NavLink to="/" end className={topLink}>Library</NavLink>
             <NavLink to="/moments" className={topLink}>Moments</NavLink>
+            <NavLink to="/history" className={topLink}>History</NavLink>
           </nav>
           <SearchBox />
           <div className="hidden md:flex items-center gap-4 ml-auto">
@@ -129,12 +130,13 @@ const Navbar = () => {
         aria-label="Main"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-bg-card border-t border-border pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4 h-16">
+        <div className="grid grid-cols-5 h-16">
           <NavLink to="/" end className={tab}><HomeIcon />Library</NavLink>
           <NavLink to="/moments" className={tab}><BookmarkIcon />Moments</NavLink>
           <button onClick={openAdd} className="flex flex-col items-center justify-center gap-1 text-xs font-medium text-accent">
             <PlusIcon />Add title
           </button>
+          <NavLink to="/history" className={tab}><HistoryIcon />History</NavLink>
           <NavLink to="/profile" className={tab}>
             {user.avatar ? <Avatar src={avatarOf(user)} className="size-6" /> : <UserIcon />}
             Profile

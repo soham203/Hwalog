@@ -12,6 +12,7 @@ import MyList from "./pages/MyList";
 import MangaDetail from "./pages/MangaDetail";
 import Moments from "./pages/Moments";
 import SeriesMoments from "./pages/SeriesMoments";
+import History from "./pages/History";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Profile from "./pages/Profile";
@@ -90,6 +91,14 @@ const AppContent = () => {
           element={
             <ProtectedRoute>
               <SeriesMoments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/history"
+          element={
+            <ProtectedRoute>
+              <History />
             </ProtectedRoute>
           }
         />
