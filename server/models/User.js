@@ -44,6 +44,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    // Only a hash of the emailed reset token, so a leaked database can't be
+    // used to take over accounts
+    resetTokenHash: {
+      type: String,
+      default: null,
+    },
+    resetTokenExpires: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true, // Adds createdAt and updatedAt automatically

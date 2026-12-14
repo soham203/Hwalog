@@ -1,4 +1,5 @@
-// Profile: name and picture, reading stats, the 18+ display setting, and log out.
+// Profile: name and picture, reading stats, the 18+ display setting,
+// password, and log out.
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -7,6 +8,7 @@ import { useUi } from "../context/uiContext";
 import useMangaList from "../hooks/useMangaList";
 import { avatarOf } from "../lib/avatars";
 import Avatar from "../components/Avatar";
+import PasswordDialog from "../components/PasswordDialog";
 import ProfileEditor from "../components/ProfileEditor";
 import StatsStrip from "../components/StatsStrip";
 
@@ -16,12 +18,16 @@ const ADULT_OPTIONS = [
   { value: "hide", label: "Hide", hint: "18+ titles are left out of your library" },
 ];
 
+const accountButton =
+  "min-h-11 px-5 rounded-lg border border-border hover:border-border-hover hover:bg-bg-card font-semibold";
+
 export default function Profile() {
   const { user, logout } = useAuth();
   const { adult, setAdult, setQuery, setMomentQuery } = useUi();
   const { stats, loading, error, fetchList } = useMangaList();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const handleLogout = async () => {
     setQuery("");
@@ -80,13 +86,15 @@ export default function Profile() {
         <p className="mt-2 text-sm text-text-muted">Saved on this device only.</p>
       </fieldset>
 
-      <button
-        onClick={handleLogout}
-        className="min-h-11 px-5 rounded-lg border border-border hover:border-border-hover hover:bg-bg-card font-semibold"
-      >
-        Log out
-      </button>
+      <section aria-labelledby="account-heading">
+        <h2 id="account-heading" className="font-heading text-xl font-semibold mb-3">Account</h2>
+        <div className="flex flex-wrap gap-3">
+          <button onClick={() => setChangingPassword(true)} className={accountButton}>Change password</button>
+          <button onClick={handleLogout} className={accountButton}>Log out</button>
+        </div>
+      </section>
 
+      {changingPassword && <PasswordDialog onClose={() => setChangingPassword(false)} />}
       {editing && <ProfileEditor onClose={() => setEditing(false)} />}
     </main>
   );

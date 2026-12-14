@@ -12,6 +12,8 @@ import MyList from "./pages/MyList";
 import MangaDetail from "./pages/MangaDetail";
 import Moments from "./pages/Moments";
 import SeriesMoments from "./pages/SeriesMoments";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Profile from "./pages/Profile";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -115,6 +117,16 @@ const AppContent = () => {
             </PublicRoute>
           }
         />
+        <Route
+          path="/forgot-password"
+          element={
+            <PublicRoute>
+              <ForgotPassword />
+            </PublicRoute>
+          }
+        />
+        {/* Open to everyone: the link may be used while still logged in */}
+        <Route path="/reset-password" element={<ResetPassword />} />
         {/* Catch-all → redirect to home */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

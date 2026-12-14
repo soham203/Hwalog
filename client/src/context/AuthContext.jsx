@@ -84,6 +84,11 @@ export const AuthProvider = ({ children }) => {
     setUser(data);
   };
 
+  const changePassword = async (currentPassword, newPassword) => {
+    const { data } = await api.put("/auth/password", { currentPassword, newPassword });
+    localStorage.setItem("accessToken", data.accessToken);
+  };
+
   // image: a Blob to upload, or null to remove the picture
   const updateAvatar = async (image) => {
     const { data } = image
@@ -101,6 +106,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     updateUsername,
     updateAvatar,
+    changePassword,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

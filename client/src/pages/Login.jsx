@@ -99,6 +99,12 @@ const Login = () => {
               </div>
             </div>
 
+            <p className="text-right text-sm -mt-2">
+              <Link to="/forgot-password" className="text-accent hover:text-accent-hover font-medium">
+                Forgot password?
+              </Link>
+            </p>
+
             {/* Submit */}
             <button
               id="login-submit"

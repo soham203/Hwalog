@@ -61,8 +61,9 @@ api.interceptors.response.use(
 
     // Only try to refresh if it's a 401 AND we haven't already tried
     if (error.response?.status === 401 && !originalRequest._retry) {
-      // Don't try to refresh the refresh endpoint itself
-      if (originalRequest.url?.includes("/auth/refresh")) {
+      // Here a 401 isn't an expired token: it's a failed refresh or a wrong
+      // password, and the page needs to see that error
+      if (["/auth/refresh", "/auth/login"].includes(originalRequest.url)) {
         return Promise.reject(error);
       }
 

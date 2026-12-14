@@ -6,15 +6,30 @@
 //   login    → verify credentials, return tokens
 //   refresh  → issue new access token using refresh token cookie
 //   logout   → clear refresh token from DB and cookie
+//   changePassword → needs the current password
+//   forgotPassword → email a one-time reset link
+//   resetPassword  → set a new password using that link
 //
 // Token strategy:
 //   - Access token: short-lived (15 min), sent in response body
 //   - Refresh token: long-lived (7 days), stored in httpOnly cookie
 // ============================================================
 
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { isMailConfigured, sendPasswordReset } = require("../lib/mailer");
+
+const MIN_PASSWORD = 6; // same as the User model, which only ever sees the hash
+const RESET_LIFETIME = 60 * 60 * 1000;
+const RESET_COOLDOWN = 60 * 1000;
+
+const isValidPassword = (password) =>
+  typeof password === "string" && password.length >= MIN_PASSWORD;
+const PASSWORD_MESSAGE = `Password must be at least ${MIN_PASSWORD} characters.`;
+
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
 // Helper: generate access token (short-lived)
 const generateAccessToken = (userId) => {
@@ -176,5 +191,109 @@ exports.logout = async (req, res) => {
     // Even if token verification fails, clear the cookie
     res.clearCookie("refreshToken");
     res.json({ message: "Logged out." });
+  }
+};
+
+// ── CHANGE PASSWORD ─────────────────────────────────────────
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "Account not found." });
+
+    // Not a 401: the app would take that as an expired session
+    if (!(await bcrypt.compare(String(currentPassword), user.password))) {
+      return res.status(400).json({ message: "Your current password isn't right." });
+    }
+    if (!isValidPassword(newPassword)) {
+      return res.status(400).json({ message: PASSWORD_MESSAGE });
+    }
+
+    // A new refresh token signs out every other device and keeps this one
+    const refreshToken = generateRefreshToken(user._id);
+    user.password = await bcrypt.hash(newPassword, 12);
+    user.refreshToken = refreshToken;
+    user.resetTokenHash = null;
+    user.resetTokenExpires = null;
+    await user.save();
+
+    setRefreshCookie(res, refreshToken);
+    res.json({ message: "Password changed.", accessToken: generateAccessToken(user._id) });
+  } catch (error) {
+    console.error("Change password error:", error);
+    res.status(500).json({ message: "Failed to change your password." });
+  }
+};
+
+// ── FORGOT PASSWORD ─────────────────────────────────────────
+exports.forgotPassword = async (req, res) => {
+  try {
+    // While developing, the link can go to the terminal instead. Never on a
+    // live site, where logs are kept and other people may read them.
+    const printLink = !isMailConfigured && process.env.NODE_ENV !== "production";
+    if (!isMailConfigured && !printLink) {
+      console.error("Password reset requested, but SMTP_* isn't set in the environment.");
+      return res.status(503).json({ message: "Password reset emails aren't set up on this site." });
+    }
+
+    const user = await User.findOne({ email: String(req.body.email) });
+    const sentRecently = user?.resetTokenExpires > Date.now() + RESET_LIFETIME - RESET_COOLDOWN;
+    if (user && !sentRecently) {
+      const token = crypto.randomBytes(32).toString("hex");
+      user.resetTokenHash = hashToken(token);
+      user.resetTokenExpires = new Date(Date.now() + RESET_LIFETIME);
+      await user.save();
+
+      // After the # so the token never reaches server logs
+      const site = process.env.CLIENT_URL || "http://localhost:5173";
+      const link = `${site}/reset-password#${token}`;
+      if (printLink) {
+        console.log(`\n🔑 Password reset link (email isn't set up):\n${link}\n`);
+      } else {
+        // Not awaited: the wait would reveal that the account exists
+        sendPasswordReset(user.email, link).catch((error) =>
+          console.error("Password reset email failed:", error.message)
+        );
+      }
+    }
+
+    // Same answer either way, so this can't be used to find out who has an account
+    res.json({
+      message: printLink
+        ? "Email isn't set up yet. If that address has an account, the reset link is in the server's terminal window."
+        : "If that address has an account, a reset link is on its way. It works for one hour.",
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    res.status(500).json({ message: "Something went wrong. Try again." });
+  }
+};
+
+// ── RESET PASSWORD ──────────────────────────────────────────
+exports.resetPassword = async (req, res) => {
+  try {
+    const { token, password } = req.body;
+    if (!isValidPassword(password)) {
+      return res.status(400).json({ message: PASSWORD_MESSAGE });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+    // Finding and clearing in one step means a link can only be used once
+    const user = await User.findOneAndUpdate(
+      { resetTokenHash: hashToken(String(token)), resetTokenExpires: { $gt: new Date() } },
+      {
+        password: hashedPassword,
+        refreshToken: null, // signs out every device
+        resetTokenHash: null,
+        resetTokenExpires: null,
+      }
+    );
+    if (!user) {
+      return res.status(400).json({ message: "This link has expired or was already used." });
+    }
+    res.json({ message: "Password changed. Log in with your new one." });
+  } catch (error) {
+    console.error("Reset password error:", error);
+    res.status(500).json({ message: "Failed to reset your password." });
   }
 };
