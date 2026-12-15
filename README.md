@@ -114,6 +114,10 @@ Two limits of Render's free plan:
 - The app goes to sleep after 15 minutes without visitors. The next visit takes about a minute to load.
 - Email ports 25, 465 and 587 are blocked, so password reset emails need a provider that also accepts another port, such as 2525.
 
+## Releases
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
 ## Contributing
 
 Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).

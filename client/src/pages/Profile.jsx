@@ -105,6 +105,8 @@ export default function Profile() {
         </div>
       </section>
 
+      <p className="text-sm text-text-muted">HwaLog {import.meta.env.VITE_APP_VERSION}</p>
+
       {changingPassword && <PasswordDialog onClose={() => setChangingPassword(false)} />}
       {editing && <ProfileEditor onClose={() => setEditing(false)} />}
     </main>

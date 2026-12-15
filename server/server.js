@@ -84,7 +84,7 @@ app.use("/api/manga", mangaRoutes);
 // ── Health Check ────────────────────────────────────────────
 // Simple endpoint to verify the server is running
 app.get("/api/health", (req, res) => {
-  res.json({ message: "HwaLog API is running" });
+  res.json({ message: "HwaLog API is running", version: require("./package.json").version });
 });
 
 app.use("/api", (req, res) => res.status(404).json({ message: "Not found." }));
